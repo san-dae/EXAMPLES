@@ -1898,407 +1898,354 @@ button.lumi-sort-btn:focus-visible, .lumi-sort-btn:focus-visible {
 }
 </style>
 
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dijkstra's Algorithm Visualizer</title>
-  <style>
-    .widget-container {
-      width: 100%;
-      max-width: 708px;
-      margin: 0 auto;
-      padding-inline: 0;
-      overflow-x: hidden;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      font-family: var(--ff-sans);
-      color: var(--on-surface);
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dijkstra's Algorithm Code &amp; Graph Synchronizer</title>
+<style>
+  .widget-container {
+    width: 100%;
+    max-width: 708px;
+    margin: 0 auto;
+    min-height: 280px;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
 
-    .top-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 16px 20px;
-      background-color: var(--surface-bright);
-      border-radius: var(--r-container, 40px);
-    }
+  .top-deck {
+    background-color: var(--surface-bright);
+    border-radius: 40px;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
 
-    .preset-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 
-    .transport-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
+  .preset-group {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
 
-    .step-badge {
-      font-family: var(--ff-mono);
-      font-size: 13px;
-      color: var(--on-surface-variant);
-      padding: 6px 12px;
-      background: var(--surface-dim);
-      border-radius: var(--r-full, 999px);
-      white-space: nowrap;
-    }
+  .step-counter-pill {
+    background-color: var(--surface-dim);
+    color: var(--on-surface);
+    font-family: var(--ff-mono);
+    font-size: 13px;
+    padding: 4px 12px;
+    border-radius: 999px;
+  }
 
-    .explanation-callout {
-      padding: 18px 24px;
-      background-color: var(--surface-dim);
-      border-radius: var(--r-container, 40px);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+  .split-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 12px;
+  }
 
-    .explanation-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+  @media (max-width: 620px) {
+    .split-workspace {
+      grid-template-columns: minmax(0, 1fr);
     }
+  }
 
-    .action-tag {
-      font-family: var(--ff-mono);
-      font-size: 13px;
-      font-style: italic;
-      color: var(--on-surface-variant);
-    }
+  .pane-card {
+    background-color: var(--surface-bright);
+    border-radius: 28px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
 
-    .explanation-text {
-      margin: 0;
-      font-size: 15px;
-      line-height: 22px;
-      color: var(--on-surface);
-    }
+  .pane-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
 
-    .sim-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-      gap: 16px;
-      align-items: stretch;
-    }
+  .pane-title {
+    font-family: var(--ff-sans);
+    font-size: 13px;
+    color: var(--on-surface-variant);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
 
-    @media (max-width: 600px) {
-      .sim-grid {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
+  .var-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 24px;
+  }
 
-    .graph-panel {
-      background-color: var(--surface-bright);
-      border-radius: var(--r-container, 40px);
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
-    }
+  .var-chip {
+    font-family: var(--ff-mono);
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background-color: var(--surface-dim);
+    color: var(--on-surface);
+  }
 
-    .svg-viewport {
-      position: relative;
-      width: 100%;
-      overflow: hidden;
-    }
+  .code-surface {
+    background-color: var(--code-background);
+    border-radius: 16px;
+    padding: 8px 0;
+    font-family: var(--ff-mono);
+    font-size: 12px;
+    line-height: 18px;
+    overflow-x: auto;
+  }
 
-    .legend-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      padding-top: 10px;
-      border-top: 1px solid var(--on-surface-low);
-      justify-content: center;
-    }
+  .code-line {
+    display: flex;
+    align-items: baseline;
+    padding: 2px 12px;
+    gap: 10px;
+    color: var(--code-primary-text);
+    transition: background-color 180ms ease;
+    white-space: pre;
+  }
 
-    .legend-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--ff-mono);
-      font-size: 13px;
-      font-style: italic;
-      color: var(--on-surface-variant);
-    }
+  .code-line.is-active {
+    background-color: var(--accent-container);
+    color: var(--on-surface);
+  }
 
-    .legend-swatch {
-      width: 14px;
-      height: 14px;
-      border-radius: 999px;
-      display: inline-block;
-    }
+  .line-num {
+    color: var(--on-surface-variant);
+    user-select: none;
+    min-width: 18px;
+    text-align: end;
+    font-size: 12px;
+  }
 
-    .swatch-unvisited {
-      background: var(--surface-bright);
-      border: 1.5px solid var(--outline);
-    }
+  .code-line.is-active .line-num {
+    color: var(--on-surface);
+  }
 
-    .swatch-active {
-      background: var(--accent-container);
-      border: 1.5px solid var(--primary);
-    }
+  .line-text {
+    flex: 1;
+  }
 
-    .swatch-visited {
-      background: var(--surface-dim);
-      border: 1.5px solid var(--on-surface);
-    }
+  .graph-stage {
+    width: 100%;
+    background-color: var(--surface);
+    border-radius: 20px;
+    padding: 4px;
+  }
 
-    .state-panels {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
+  .graph-svg {
+    width: 100%;
+    max-width: 310px;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+  }
 
-    .data-panel {
-      background-color: var(--surface-bright);
-      border-radius: var(--r-l, 24px);
-      padding: 16px 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+  .graph-svg text {
+    stroke: none;
+    paint-order: fill;
+    user-select: none;
+  }
 
-    .panel-title-row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-    }
+  .edge-line {
+    stroke: var(--outline);
+    stroke-width: 1.5;
+    fill: none;
+    transition: stroke 200ms ease, stroke-width 200ms ease;
+  }
 
-    .panel-title {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 400;
-      color: var(--on-surface);
-    }
+  .edge-line.is-examining {
+    stroke: var(--primary);
+    stroke-width: 2.8;
+  }
 
-    .panel-sub {
-      font-family: var(--ff-mono);
-      font-size: 13px;
-      font-style: italic;
-      color: var(--on-surface-variant);
-    }
+  .edge-line.is-relaxed {
+    stroke: var(--positive);
+    stroke-width: 2.8;
+  }
 
-    .heap-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      min-height: 118px;
-    }
+  .edge-line.is-tree {
+    stroke: var(--on-surface);
+    stroke-width: 2.2;
+  }
 
-    .heap-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 14px;
-      border-radius: var(--r-m, 16px);
-      background-color: var(--surface-dim);
-      font-family: var(--ff-mono);
-      font-size: 13px;
-      color: var(--on-surface);
-      cursor: pointer;
-      transition: background-color 180ms ease, opacity 180ms ease;
-    }
+  .node-circle {
+    fill: var(--surface-bright);
+    stroke: var(--outline);
+    stroke-width: 1.5;
+    transition: fill 200ms ease, stroke 200ms ease, stroke-width 200ms ease;
+  }
 
-    .heap-item:hover {
-      background-color: var(--surface-container-high);
-    }
+  .node-circle.is-active {
+    fill: var(--accent-container);
+    stroke: var(--primary);
+    stroke-width: 2.5;
+  }
 
-    .heap-item.is-top {
-      background-color: var(--accent-container);
-      outline: 1px solid var(--primary);
-    }
+  .node-circle.is-visited {
+    fill: var(--surface-dim);
+    stroke: var(--on-surface);
+    stroke-width: 2;
+  }
 
-    .heap-item.is-stale {
-      opacity: 0.58;
-    }
+  .node-circle.is-target {
+    fill: var(--positive-container);
+    stroke: var(--positive);
+    stroke-width: 2.2;
+  }
 
-    .heap-item.is-highlighted {
-      outline: 1.5px solid var(--on-surface);
-    }
+  .state-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
 
-    .heap-badge {
-      font-size: 12px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--surface-bright);
-      color: var(--on-surface-variant);
-    }
+  .state-label {
+    font-family: var(--ff-sans);
+    font-size: 12px;
+    color: var(--on-surface-variant);
+    display: flex;
+    justify-content: space-between;
+  }
 
-    .heap-empty {
-      font-family: var(--ff-mono);
-      font-size: 13px;
-      font-style: italic;
-      color: var(--on-surface-variant);
-      padding: 12px 0;
-      text-align: center;
-    }
+  .heap-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 28px;
+    align-items: center;
+    background-color: var(--surface-dim);
+    border-radius: 12px;
+    padding: 6px 10px;
+  }
 
-    .dist-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
+  .heap-item {
+    font-family: var(--ff-mono);
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background-color: var(--surface-bright);
+    color: var(--on-surface);
+    border: 1px solid var(--stroke-default);
+  }
 
-    .dist-table th {
-      text-align: start;
-      font-family: var(--ff-mono);
-      font-weight: 400;
-      font-style: italic;
-      color: var(--on-surface-variant);
-      padding: 4px 8px 8px 8px;
-      border-bottom: 1px solid var(--on-surface-low);
-    }
+  .heap-item.is-top {
+    background-color: var(--accent-container);
+    border-color: var(--primary);
+  }
 
-    .dist-table td {
-      padding: 7px 8px;
-      border-bottom: 1px solid var(--on-surface-low);
-      font-family: var(--ff-mono);
-      color: var(--on-surface);
-      cursor: pointer;
-      transition: background-color 180ms ease;
-    }
+  .heap-item.is-stale {
+    background-color: var(--error-container);
+    color: var(--on-surface-variant);
+    border-color: var(--error);
+    text-decoration: line-through;
+  }
 
-    .dist-table tr:last-child td {
-      border-bottom: none;
-    }
+  .heap-empty {
+    font-family: var(--ff-mono);
+    font-size: 12px;
+    color: var(--on-surface-variant);
+  }
 
-    .dist-table tr:hover td {
-      background-color: var(--surface-dim);
-    }
+  .array-grid {
+    display: grid;
+    grid-template-columns: 68px repeat(var(--cols, 5), minmax(0, 1fr));
+    gap: 4px;
+    font-family: var(--ff-mono);
+    font-size: 12px;
+    text-align: center;
+  }
 
-    .dist-table tr.is-active td {
-      background-color: var(--accent-container);
-    }
+  .arr-cell {
+    background-color: var(--surface-dim);
+    color: var(--on-surface);
+    padding: 4px 2px;
+    border-radius: 8px;
+    transition: background-color 200ms ease;
+  }
 
-    .dist-table tr.is-highlighted td {
-      background-color: var(--surface-container-high);
-    }
+  .arr-cell.is-head {
+    background-color: transparent;
+    color: var(--on-surface-variant);
+    font-size: 12px;
+  }
 
-    .status-pill {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 12px;
-      background: var(--surface-dim);
-      color: var(--on-surface-variant);
-    }
+  .arr-cell.is-row-label {
+    text-align: start;
+    padding-inline-start: 8px;
+    background-color: transparent;
+    color: var(--on-surface-variant);
+  }
 
-    .status-pill.is-settled {
-      background: var(--surface-dim);
-      color: var(--on-surface);
-    }
+  .arr-cell.is-updated {
+    background-color: var(--positive-container);
+  }
 
-    /* SVG Graph Entity Styles */
-    svg text {
-      stroke: none;
-      paint-order: fill;
-      user-select: none;
-    }
+  .arr-cell.is-locked {
+    background-color: var(--accent-container);
+  }
 
-    .graph-edge {
-      fill: none;
-      stroke: var(--outline);
-      stroke-width: 1.3;
-      stroke-linecap: round;
-      stroke-dasharray: 0 4;
-      transition: stroke 200ms ease, stroke-width 200ms ease;
-    }
+  .intuition-deck {
+    background-color: var(--surface-dim);
+    border-radius: 28px;
+    padding: 14px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
 
-    .graph-edge.is-examining {
-      stroke: var(--primary);
-      stroke-width: 2.4;
-      stroke-dasharray: none;
-    }
+  .intuition-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
 
-    .graph-edge.is-relaxed {
-      stroke: var(--positive);
-      stroke-width: 2.4;
-      stroke-dasharray: none;
-    }
+  .action-badge {
+    font-family: var(--ff-mono);
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background-color: var(--accent-container);
+    color: var(--on-surface);
+    border: 1px solid var(--primary);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
 
-    .edge-pill-bg {
-      fill: var(--surface-dim);
-      transition: fill 200ms ease;
-    }
+  .intuition-text {
+    font-family: var(--ff-sans);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--on-surface);
+    margin: 0;
+  }
 
-    .edge-pill-bg.is-examining {
-      fill: var(--accent-container);
-    }
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 
-    .edge-pill-text {
-      font-family: var(--ff-mono);
-      font-size: 13px;
-      font-style: italic;
-      fill: var(--on-surface);
-      text-anchor: middle;
-    }
-
-    .graph-node {
-      cursor: pointer;
-    }
-
-    .node-circle {
-      fill: var(--surface-bright);
-      stroke: var(--outline);
-      stroke-width: 1.5;
-      transition: fill 220ms ease, stroke 220ms ease, stroke-width 220ms ease;
-    }
-
-    .graph-node:hover .node-circle {
-      fill: var(--surface-container-high);
-    }
-
-    .graph-node.is-visited .node-circle {
-      fill: var(--surface-dim);
-      stroke: var(--on-surface);
-      stroke-width: 1.5;
-    }
-
-    .graph-node.is-active .node-circle {
-      fill: var(--accent-container);
-      stroke: var(--primary);
-      stroke-width: 2.2;
-    }
-
-    .graph-node.is-target .node-circle {
-      stroke: var(--primary);
-      stroke-width: 2;
-    }
-
-    .graph-node.is-highlighted .node-circle {
-      stroke: var(--on-surface);
-      stroke-width: 2.5;
-    }
-
-    .node-label {
-      font-family: var(--ff-sans);
-      font-size: 15px;
-      font-weight: 400;
-      fill: var(--on-surface);
-      text-anchor: middle;
-    }
-
-    .node-dist {
-      font-family: var(--ff-mono);
-      font-size: 13px;
-      font-style: italic;
-      fill: var(--on-surface-variant);
-      text-anchor: middle;
-    }
-
-    .graph-node.is-active .node-dist,
-    .graph-node.is-visited .node-dist {
-      fill: var(--on-surface);
-    }
-  </style>
+  .nav-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+</style>
 <script id="lumi-os-theme-init">
 (function() {
   function syncBody() {
@@ -2345,739 +2292,675 @@ button.lumi-sort-btn:focus-visible, .lumi-sort-btn:focus-visible {
 </script>
 </head>
 <body>
-  <div class="widget-container">
-    <!-- Top Control Bar -->
-    <div class="top-bar">
-      <div class="preset-group" role="tablist" aria-label="Graph Presets">
-        <button type="button" class="lumi-segmented-btn is-active" id="preset-5" role="tab" aria-selected="true" tabindex="0">5-Node Stale Heap</button>
-        <button type="button" class="lumi-segmented-btn" id="preset-3" role="tab" aria-selected="false" tabindex="-1">3-Node Shortcut</button>
+<div class="widget-container">
+  <div class="top-deck">
+    <div class="header-row">
+      <div class="preset-group" role="tablist" aria-label="Graph Preset">
+        <button type="button" class="lumi-chip is-active" id="preset-0" role="tab" aria-selected="true" tabindex="0">5-Node Shortcut &amp; Stale Heap</button>
+        <button type="button" class="lumi-chip" id="preset-1" role="tab" aria-selected="false" tabindex="-1">3-Node Case (src = 2)</button>
       </div>
+      <span class="step-counter-pill" id="step-counter">Step 1 / 1</span>
+    </div>
+  </div>
 
-      <div class="transport-group">
-        <span class="step-badge" id="step-counter">Step 1 / 19</span>
-        <button type="button" class="lumi-btn lumi-btn--tonal lumi-btn--small" id="btn-back" aria-label="Step Back">Back</button>
-        <button type="button" class="lumi-btn lumi-btn--accent lumi-btn--small" id="btn-forward" aria-label="Step Forward">Step</button>
-        <button type="button" class="lumi-btn lumi-btn--tonal lumi-btn--small" id="btn-play" aria-pressed="false">Auto Play</button>
-        <button type="button" class="lumi-btn lumi-btn--tonal lumi-btn--small" id="btn-reset" aria-label="Reset">Reset</button>
+  <div class="split-workspace">
+    <!-- Left Pane: C++ Execution Spotlight -->
+    <div class="pane-card">
+      <div class="pane-header">
+        <span class="pane-title">C++ Execution</span>
+        <div class="var-strip" id="var-strip" aria-live="polite">
+          <span class="var-chip">src = 0</span>
+        </div>
+      </div>
+      <div class="code-surface" id="code-surface" role="region" aria-label="Dijkstra C++ Code">
+        <div class="code-line is-active" data-line="1"><span class="line-num">1</span><span class="line-text">vector&lt;int&gt; dijkstra(int V, adj, int src) {</span></div>
+        <div class="code-line" data-line="2"><span class="line-num">2</span><span class="line-text">  vector&lt;int&gt; dist(V, INT_MAX);</span></div>
+        <div class="code-line" data-line="3"><span class="line-num">3</span><span class="line-text">  vector&lt;bool&gt; visited(V, false);</span></div>
+        <div class="code-line" data-line="4"><span class="line-num">4</span><span class="line-text">  priority_queue&lt;P, vector&lt;P&gt;, greater&lt;P&gt;&gt; pq;</span></div>
+        <div class="code-line" data-line="5"><span class="line-num">5</span><span class="line-text">  dist[src] = 0; pq.push({0, src});</span></div>
+        <div class="code-line" data-line="6"><span class="line-num">6</span><span class="line-text">  while (!pq.empty()) {</span></div>
+        <div class="code-line" data-line="7"><span class="line-num">7</span><span class="line-text">    auto [currwt, curr] = pq.top(); pq.pop();</span></div>
+        <div class="code-line" data-line="8"><span class="line-num">8</span><span class="line-text">    if (visited[curr]) continue;</span></div>
+        <div class="code-line" data-line="9"><span class="line-num">9</span><span class="line-text">    visited[curr] = true;</span></div>
+        <div class="code-line" data-line="10"><span class="line-num">10</span><span class="line-text">    for (auto [node, wt] : adj[curr]) {</span></div>
+        <div class="code-line" data-line="11"><span class="line-num">11</span><span class="line-text">      if (!visited[node] &amp;&amp; currwt + wt &lt; dist[node]) {</span></div>
+        <div class="code-line" data-line="12"><span class="line-num">12</span><span class="line-text">        dist[node] = currwt + wt;</span></div>
+        <div class="code-line" data-line="13"><span class="line-num">13</span><span class="line-text">        pq.push({dist[node], node});</span></div>
+        <div class="code-line" data-line="14"><span class="line-num">14</span><span class="line-text">      }</span></div>
+        <div class="code-line" data-line="15"><span class="line-num">15</span><span class="line-text">    }</span></div>
+        <div class="code-line" data-line="16"><span class="line-num">16</span><span class="line-text">  }</span></div>
+        <div class="code-line" data-line="17"><span class="line-num">17</span><span class="line-text">  return dist;</span></div>
+        <div class="code-line" data-line="18"><span class="line-num">18</span><span class="line-text">}</span></div>
       </div>
     </div>
 
-    <!-- Step Explanation Banner -->
-    <div class="explanation-callout" aria-live="polite">
-      <div class="explanation-header">
-        <span class="lumi-body-s" id="source-info">Source Node: 0</span>
-        <span class="action-tag" id="action-tag">INITIALIZE</span>
+    <!-- Right Pane: Graph, Min-Heap & State Tables -->
+    <div class="pane-card">
+      <div class="pane-header">
+        <span class="pane-title">Graph &amp; Priority Queue</span>
+        <span class="lumi-body-s" id="graph-meta">V = 5, src = 0</span>
       </div>
-      <p class="explanation-text" id="explanation-text">Initialize dist[0] = 0, all others = ∞, and push {0, 0} onto the min-heap.</p>
-    </div>
 
-    <!-- Main Interactive Workspace -->
-    <div class="sim-grid">
-      <!-- Left: Weighted Graph SVG -->
-      <div class="graph-panel">
-        <div class="svg-viewport" id="graph-zone">
-          <svg id="graph-svg" viewBox="0 0 360 280" style="width:100%; max-width:360px; height:auto; display:block; margin:0 auto;" role="img" aria-label="Weighted graph diagram">
-            <defs>
-              <marker id="lumi-caret" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
-                <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-              </marker>
-            </defs>
-            <g id="layer-edges"></g>
-            <g id="layer-pills"></g>
-            <g id="layer-nodes"></g>
-          </svg>
+      <div class="graph-stage">
+        <svg id="graph-svg" class="graph-svg" viewBox="0 0 310 192" role="img" aria-label="Weighted undirected graph visualization">
+          <g id="svg-edges"></g>
+          <g id="svg-nodes"></g>
+        </svg>
+      </div>
+
+      <div class="state-block">
+        <div class="state-label">
+          <span>minHeap pq {dist, node}</span>
+          <span>front = min</span>
         </div>
-        <div class="legend-strip" aria-hidden="true">
-          <span class="legend-item"><span class="legend-swatch swatch-unvisited"></span>unvisited</span>
-          <span class="legend-item"><span class="legend-swatch swatch-active"></span>active</span>
-          <span class="legend-item"><span class="legend-swatch swatch-visited"></span>settled</span>
+        <div class="heap-strip" id="heap-strip">
+          <span class="heap-item is-top">{0, 0}</span>
         </div>
       </div>
 
-      <!-- Right: Live Min-Heap & Distance Table -->
-      <div class="state-panels">
-        <div class="data-panel">
-          <div class="panel-title-row">
-            <h3 class="panel-title">Min-Heap Priority Queue</h3>
-            <span class="panel-sub">{dist, node}</span>
-          </div>
-          <div class="heap-list" id="heap-list">
-            <div class="heap-item is-top">
-              <span>{dist: 0, node: 0}</span>
-              <span class="heap-badge">min</span>
-            </div>
-          </div>
+      <div class="state-block">
+        <div class="state-label">
+          <span>State Arrays</span>
+          <span>INF = ∞</span>
         </div>
-
-        <div class="data-panel">
-          <div class="panel-title-row">
-            <h3 class="panel-title">Shortest Distances</h3>
-            <span class="panel-sub">dist[] &amp; visited[]</span>
-          </div>
-          <table class="dist-table">
-            <thead>
-              <tr>
-                <th>node</th>
-                <th>dist</th>
-                <th>visited</th>
-              </tr>
-            </thead>
-            <tbody id="dist-tbody">
-              <tr class="is-active">
-                <td>0 (src)</td>
-                <td>0</td>
-                <td><span class="status-pill">false</span></td>
-              </tr>
-              <tr>
-                <td>1</td>
-                <td>∞</td>
-                <td><span class="status-pill">false</span></td>
-              </tr>
-              <tr>
-                <td>2</td>
-                <td>∞</td>
-                <td><span class="status-pill">false</span></td>
-              </tr>
-              <tr>
-                <td>3</td>
-                <td>∞</td>
-                <td><span class="status-pill">false</span></td>
-              </tr>
-              <tr>
-                <td>4</td>
-                <td>∞</td>
-                <td><span class="status-pill">false</span></td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="array-grid" id="array-grid" style="--cols: 5;">
+          <div class="arr-cell is-head">idx</div>
+          <div class="arr-cell is-head">0</div>
+          <div class="arr-cell is-head">1</div>
+          <div class="arr-cell is-head">2</div>
+          <div class="arr-cell is-head">3</div>
+          <div class="arr-cell is-head">4</div>
+          <div class="arr-cell is-row-label">dist[]</div>
+          <div class="arr-cell">0</div>
+          <div class="arr-cell">∞</div>
+          <div class="arr-cell">∞</div>
+          <div class="arr-cell">∞</div>
+          <div class="arr-cell">∞</div>
+          <div class="arr-cell is-row-label">visited</div>
+          <div class="arr-cell">F</div>
+          <div class="arr-cell">F</div>
+          <div class="arr-cell">F</div>
+          <div class="arr-cell">F</div>
+          <div class="arr-cell">F</div>
         </div>
       </div>
     </div>
   </div>
 
-  <script>
-    const PRESETS = {
-      '5-node': {
-        id: '5-node',
-        name: '5-Node Stale Heap',
-        src: 0,
-        nodes: [
-          { id: 0, label: '0', x: 56,  y: 140 },
-          { id: 1, label: '1', x: 168, y: 56  },
-          { id: 2, label: '2', x: 168, y: 224 },
-          { id: 3, label: '3', x: 268, y: 140 },
-          { id: 4, label: '4', x: 320, y: 56  }
-        ],
-        edges: [
-          { u: 0, v: 1, weight: 4 },
-          { u: 0, v: 2, weight: 1 },
-          { u: 2, v: 1, weight: 2 },
-          { u: 1, v: 3, weight: 1 },
-          { u: 2, v: 3, weight: 5 },
-          { u: 3, v: 4, weight: 3 }
-        ]
-      },
-      '3-node': {
-        id: '3-node',
-        name: '3-Node Shortcut',
-        src: 2,
-        nodes: [
-          { id: 0, label: '0', x: 76,  y: 212 },
-          { id: 1, label: '1', x: 284, y: 212 },
-          { id: 2, label: '2', x: 180, y: 64  }
-        ],
-        edges: [
-          { u: 0, v: 1, weight: 1 },
-          { u: 0, v: 2, weight: 6 },
-          { u: 1, v: 2, weight: 3 }
-        ]
-      }
-    };
+  <!-- Bottom Intuition & Playback Controls -->
+  <div class="intuition-deck">
+    <div class="intuition-row">
+      <span class="action-badge" id="action-badge">INIT</span>
+      <p class="intuition-text" id="intuition-text">Initialize dist[0] = 0 and push {0, 0} into the min-heap.</p>
+    </div>
+    <div class="controls-bar">
+      <div class="nav-buttons">
+        <button type="button" class="lumi-btn lumi-btn--tonal lumi-btn--small" id="btn-prev">Prev Step</button>
+        <button type="button" class="lumi-btn lumi-btn--accent lumi-btn--small" id="btn-next">Next Step</button>
+        <button type="button" class="lumi-btn lumi-btn--bright lumi-btn--small" id="btn-play">Play</button>
+      </div>
+      <button type="button" class="lumi-btn lumi-btn--ghost lumi-btn--small" id="btn-reset">Reset</button>
+    </div>
+  </div>
+</div>
 
-    function buildDijkstraSnapshots(graph) {
-      const n = graph.nodes.length;
-      const src = graph.src;
-      const adj = Array.from({ length: n }, () => []);
-      graph.edges.forEach((e, idx) => {
-        adj[e.u].push({ to: e.v, weight: e.weight, edgeIdx: idx });
-        adj[e.v].push({ to: e.u, weight: e.weight, edgeIdx: idx });
+<script>
+const PRESETS = [
+  {
+    id: 0,
+    name: '5-Node Shortcut & Stale Heap',
+    V: 5,
+    src: 0,
+    nodes: [
+      { id: 0, x: 42, y: 96 },
+      { id: 1, x: 132, y: 38 },
+      { id: 2, x: 132, y: 154 },
+      { id: 3, x: 218, y: 96 },
+      { id: 4, x: 280, y: 96 }
+    ],
+    edges: [
+      { u: 0, v: 1, w: 4, lx: 78, ly: 54 },
+      { u: 0, v: 2, w: 1, lx: 78, ly: 138 },
+      { u: 2, v: 1, w: 2, lx: 118, ly: 96 },
+      { u: 1, v: 3, w: 1, lx: 184, ly: 54 },
+      { u: 2, v: 3, w: 5, lx: 184, ly: 138 },
+      { u: 3, v: 4, w: 3, lx: 250, ly: 80 }
+    ]
+  },
+  {
+    id: 1,
+    name: '3-Node Case (src = 2)',
+    V: 3,
+    src: 2,
+    nodes: [
+      { id: 0, x: 64, y: 146 },
+      { id: 1, x: 155, y: 44 },
+      { id: 2, x: 246, y: 146 }
+    ],
+    edges: [
+      { u: 0, v: 1, w: 1, lx: 96, ly: 86 },
+      { u: 0, v: 2, w: 6, lx: 155, ly: 164 },
+      { u: 1, v: 2, w: 3, lx: 214, ly: 86 }
+    ]
+  }
+];
+
+function buildTrace(preset) {
+  const { V, src, edges } = preset;
+  const adj = Array.from({ length: V }, () => []);
+  edges.forEach(e => {
+    adj[e.u].push({ node: e.v, wt: e.w });
+    adj[e.v].push({ node: e.u, wt: e.w });
+  });
+
+  const dist = Array(V).fill(Infinity);
+  const visited = Array(V).fill(false);
+  const parentEdge = Array(V).fill(null);
+  let pq = [];
+  const frames = [];
+
+  const snapHeap = () => {
+    const sorted = pq.slice().sort((a, b) => a.dist - b.dist || a.node - b.node);
+    return sorted.map(item => ({
+      dist: item.dist,
+      node: item.node,
+      isStale: visited[item.node]
+    }));
+  };
+
+  const pushFrame = (opts) => {
+    frames.push({
+      activeLine: opts.activeLine,
+      actionBadge: opts.actionBadge,
+      currNode: opts.currNode ?? null,
+      currDist: opts.currDist ?? null,
+      targetNode: opts.targetNode ?? null,
+      examiningEdge: opts.examiningEdge ?? null,
+      relaxedEdge: opts.relaxedEdge ?? null,
+      updatedIdx: opts.updatedIdx ?? null,
+      lockedIdx: opts.lockedIdx ?? null,
+      vars: opts.vars || {},
+      heap: snapHeap(),
+      dist: dist.slice(),
+      visited: visited.slice(),
+      treeEdges: parentEdge.filter(Boolean),
+      intuitionNote: opts.intuitionNote
+    });
+  };
+
+  dist[src] = 0;
+  pq.push({ dist: 0, node: src });
+  pushFrame({
+    activeLine: 5,
+    actionBadge: 'INIT',
+    updatedIdx: src,
+    vars: { src },
+    intuitionNote: `Set dist[${src}] = 0 and push {0, ${src}} into the min-heap. All other distances start at INF.`
+  });
+
+  while (pq.length > 0) {
+    pq.sort((a, b) => a.dist - b.dist || a.node - b.node);
+    const { dist: currwt, node: curr } = pq.shift();
+
+    pushFrame({
+      activeLine: 7,
+      actionBadge: 'POP MIN',
+      currNode: curr,
+      currDist: currwt,
+      vars: { curr, currwt },
+      intuitionNote: `Pop {${currwt}, ${curr}} from the top of minHeap because ${currwt} is the smallest tentative distance.`
+    });
+
+    if (visited[curr]) {
+      pushFrame({
+        activeLine: 8,
+        actionBadge: 'SKIP STALE',
+        currNode: curr,
+        currDist: currwt,
+        vars: { curr, currwt, 'visited[curr]': 'true' },
+        intuitionNote: `Stale entry! Node ${curr} was already finalized with dist[${curr}] = ${dist[curr]} < ${currwt}, so continue skips it.`
+      });
+      continue;
+    }
+
+    visited[curr] = true;
+    pushFrame({
+      activeLine: 9,
+      actionBadge: 'LOCK NODE',
+      currNode: curr,
+      currDist: currwt,
+      lockedIdx: curr,
+      vars: { curr, currwt },
+      intuitionNote: `Mark visited[${curr}] = true. Shortest distance to node ${curr} is permanently locked at ${currwt}.`
+    });
+
+    for (const { node, wt } of adj[curr]) {
+      const edgeKey = [Math.min(curr, node), Math.max(curr, node)].join('-');
+      const cand = currwt + wt;
+      const oldDist = dist[node];
+      const willRelax = !visited[node] && cand < oldDist;
+
+      pushFrame({
+        activeLine: 11,
+        actionBadge: 'CHECK EDGE',
+        currNode: curr,
+        currDist: currwt,
+        targetNode: node,
+        examiningEdge: edgeKey,
+        vars: { curr, currwt, node, wt },
+        intuitionNote: visited[node]
+          ? `Neighbor ${node} is already visited (locked at ${oldDist}); no relaxation needed.`
+          : `Check edge (${curr} -> ${node}, wt=${wt}): ${currwt} + ${wt} = ${cand} vs current dist[${node}] = ${oldDist === Infinity ? 'INF' : oldDist}.`
       });
 
-      const dist = Array(n).fill(Infinity);
-      const visited = Array(n).fill(false);
-      let heap = [];
-      const steps = [];
-
-      function pushHeap(d, node) {
-        heap.push({ dist: d, node });
-        heap.sort((a, b) => (a.dist !== b.dist ? a.dist - b.dist : a.node - b.node));
-      }
-
-      function record(actionType, currentNode, currentDist, examiningEdge, relaxed, explanation) {
-        steps.push({
-          stepIndex: steps.length,
-          actionType,
-          currentNode,
-          currentDist,
-          examiningEdge: examiningEdge ? { ...examiningEdge } : null,
-          relaxed: Boolean(relaxed),
-          heap: heap.map(item => ({ ...item })),
-          dist: dist.slice(),
-          visited: visited.slice(),
-          explanation
+      if (willRelax) {
+        dist[node] = cand;
+        parentEdge[node] = edgeKey;
+        pq.push({ dist: cand, node });
+        pushFrame({
+          activeLine: 13,
+          actionBadge: 'RELAX & PUSH',
+          currNode: curr,
+          currDist: currwt,
+          targetNode: node,
+          relaxedEdge: edgeKey,
+          updatedIdx: node,
+          vars: { curr, currwt, node, wt },
+          intuitionNote: `Shorter path found! Update dist[${node}] = ${cand} and push {${cand}, ${node}} onto minHeap.`
         });
       }
-
-      dist[src] = 0;
-      pushHeap(0, src);
-      record(
-        'INITIALIZE',
-        src,
-        0,
-        null,
-        false,
-        `Initialize dist[${src}] = 0, set all other distances to ∞, and push {0, ${src}} onto the min-heap.`
-      );
-
-      while (heap.length > 0) {
-        const top = heap.shift();
-        const d = top.dist;
-        const u = top.node;
-
-        if (visited[u]) {
-          record(
-            'STALE SKIP',
-            u,
-            d,
-            null,
-            false,
-            `Popped {${d}, ${u}}, but node ${u} is already settled with dist[${u}] = ${dist[u]}. Discard stale entry.`
-          );
-          continue;
-        }
-
-        visited[u] = true;
-        record(
-          'POP & SETTLE',
-          u,
-          d,
-          null,
-          false,
-          `Popped minimum {${d}, ${u}} from heap. Mark node ${u} as settled (final shortest distance = ${d}).`
-        );
-
-        for (const edge of adj[u]) {
-          const v = edge.to;
-          const w = edge.weight;
-          if (visited[v]) {
-            record(
-              'INSPECT EDGE',
-              u,
-              d,
-              { u, v, weight: w, edgeIdx: edge.edgeIdx },
-              false,
-              `Check neighbor ${v} via edge (${u}, ${v}) of weight ${w}: node ${v} is already settled, skip.`
-            );
-            continue;
-          }
-
-          const candidate = d + w;
-          const oldDistStr = dist[v] === Infinity ? '∞' : String(dist[v]);
-          if (candidate < dist[v]) {
-            dist[v] = candidate;
-            pushHeap(candidate, v);
-            record(
-              'RELAX & PUSH',
-              u,
-              d,
-              { u, v, weight: w, edgeIdx: edge.edgeIdx },
-              true,
-              `Relax edge (${u}, ${v}): ${d} + ${w} = ${candidate} < ${oldDistStr}. Update dist[${v}] = ${candidate} and push {${candidate}, ${v}}.`
-            );
-          } else {
-            record(
-              'NO RELAXATION',
-              u,
-              d,
-              { u, v, weight: w, edgeIdx: edge.edgeIdx },
-              false,
-              `Check edge (${u}, ${v}): ${d} + ${w} = ${candidate} ≥ dist[${v}] (${oldDistStr}). No improvement.`
-            );
-          }
-        }
-      }
-
-      record(
-        'COMPLETE',
-        null,
-        null,
-        null,
-        false,
-        `Min-heap is empty. All reachable shortest distances from source node ${src} are finalized.`
-      );
-
-      return steps;
     }
+  }
 
-    const state = {
-      presetId: '5-node',
-      stepIndex: 0,
-      isPlaying: false,
-      highlightedNode: null
-    };
+  pushFrame({
+    activeLine: 17,
+    actionBadge: 'DONE',
+    vars: { result: `[${dist.join(', ')}]` },
+    intuitionNote: `Priority queue is empty. Return final shortest distances from source ${src}: [${dist.join(', ')}].`
+  });
 
-    let snapshots = buildDijkstraSnapshots(PRESETS[state.presetId]);
-    let playTimer = null;
+  return frames;
+}
 
-    function stopAutoPlay() {
-      state.isPlaying = false;
-      if (playTimer) {
-        clearInterval(playTimer);
-        playTimer = null;
-      }
-      const playBtn = document.getElementById('btn-play');
-      if (playBtn) {
-        if (playBtn) playBtn.textContent = 'Auto Play';
-        playBtn.setAttribute('aria-pressed', 'false');
-        playBtn.classList.remove('is-selected');
-      }
+const TRACES = PRESETS.map(buildTrace);
+
+const state = {
+  presetIndex: 0,
+  stepIndex: 0,
+  isPlaying: false
+};
+
+let playTimer = null;
+
+function stopPlayback() {
+  state.isPlaying = false;
+  if (playTimer) {
+    clearInterval(playTimer);
+    playTimer = null;
+  }
+  const btnPlay = document.getElementById('btn-play');
+  if (btnPlay) btnPlay.textContent = 'Play';
+}
+
+function startPlayback() {
+  const frames = TRACES[state.presetIndex];
+  if (state.stepIndex >= frames.length - 1) {
+    state.stepIndex = 0;
+  }
+  state.isPlaying = true;
+  const btnPlay = document.getElementById('btn-play');
+  if (btnPlay) btnPlay.textContent = 'Pause';
+  updateViz();
+
+  playTimer = setInterval(() => {
+    const currentFrames = TRACES[state.presetIndex];
+    if (state.stepIndex < currentFrames.length - 1) {
+      state.stepIndex += 1;
+      updateViz();
+    } else {
+      stopPlayback();
     }
+  }, 1350);
+}
 
-    function startAutoPlay() {
-      if (state.stepIndex >= snapshots.length - 1) {
-        state.stepIndex = 0;
-      }
-      state.isPlaying = true;
-      const playBtn = document.getElementById('btn-play');
-      if (playBtn) {
-        if (playBtn) playBtn.textContent = 'Pause';
-        playBtn.setAttribute('aria-pressed', 'true');
-        playBtn.classList.add('is-selected');
-      }
-      playTimer = setInterval(() => {
-        if (state.stepIndex < snapshots.length - 1) {
-          state.stepIndex += 1;
-          updateViz();
-        } else {
-          stopAutoPlay();
-          updateViz();
-        }
-      }, 1350);
-    }
+function renderGraph(preset, frame) {
+  const svgEdges = document.getElementById('svg-edges');
+  const svgNodes = document.getElementById('svg-nodes');
+  if (!svgEdges || !svgNodes) return;
 
-    function syncControlsFromState() {
-      const btn5 = document.getElementById('preset-5');
-      const btn3 = document.getElementById('preset-3');
-      if (btn5 && btn3) {
-        const is5 = state.presetId === '5-node';
-        btn5.classList.toggle('is-active', is5);
-        btn5.setAttribute('aria-selected', is5 ? 'true' : 'false');
-        btn5.setAttribute('tabindex', is5 ? '0' : '-1');
-        btn3.classList.toggle('is-active', !is5);
-        btn3.setAttribute('aria-selected', !is5 ? 'true' : 'false');
-        btn3.setAttribute('tabindex', !is5 ? '0' : '-1');
-      }
-    }
+  const NS = 'http://www.w3.org/2000/svg';
+  const nodeMap = new Map(preset.nodes.map(n => [n.id, n]));
+  const treeSet = new Set(frame.treeEdges);
 
-    function renderGraph(graph, snap) {
-      const svgNS = 'http://www.w3.org/2000/svg';
-      const layerEdges = document.getElementById('layer-edges');
-      const layerPills = document.getElementById('layer-pills');
-      const layerNodes = document.getElementById('layer-nodes');
-      if (!layerEdges || !layerPills || !layerNodes) return;
+  const edgeNodes = [];
+  preset.edges.forEach(e => {
+    const n1 = nodeMap.get(e.u);
+    const n2 = nodeMap.get(e.v);
+    const key = [Math.min(e.u, e.v), Math.max(e.u, e.v)].join('-');
 
-      const edgeEls = [];
-      const pillEls = [];
-      const nodeEls = [];
-      const R = 24;
+    const line = document.createElementNS(NS, 'line');
+    line.setAttribute('x1', String(n1.x));
+    line.setAttribute('y1', String(n1.y));
+    line.setAttribute('x2', String(n2.x));
+    line.setAttribute('y2', String(n2.y));
 
-      graph.edges.forEach((e, idx) => {
-        const n1 = graph.nodes[e.u];
-        const n2 = graph.nodes[e.v];
-        const dx = n2.x - n1.x;
-        const dy = n2.y - n1.y;
-        const len = Math.hypot(dx, dy) || 1;
-        const ux = dx / len;
-        const uy = dy / len;
+    let cls = 'edge-line';
+    if (frame.relaxedEdge === key) cls += ' is-relaxed';
+    else if (frame.examiningEdge === key) cls += ' is-examining';
+    else if (treeSet.has(key)) cls += ' is-tree';
+    line.setAttribute('class', cls);
+    edgeNodes.push(line);
 
-        const isExamining = snap.examiningEdge && snap.examiningEdge.edgeIdx === idx;
-        const isRelaxed = isExamining && snap.relaxed;
+    const pill = document.createElementNS(NS, 'rect');
+    pill.setAttribute('x', String(e.lx - 11));
+    pill.setAttribute('y', String(e.ly - 9));
+    pill.setAttribute('width', '22');
+    pill.setAttribute('height', '18');
+    pill.setAttribute('rx', '9');
+    pill.setAttribute('fill', 'var(--surface-dim)');
+    edgeNodes.push(pill);
 
-        // Orient line from currentNode -> neighbor when examining so caret points cleanly
-        let startNode = n1;
-        let endNode = n2;
-        if (isExamining && snap.examiningEdge.u === e.v) {
-          startNode = n2;
-          endNode = n1;
-        }
-        const sdx = endNode.x - startNode.x;
-        const sdy = endNode.y - startNode.y;
-        const slen = Math.hypot(sdx, sdy) || 1;
-        const sux = sdx / slen;
-        const suy = sdy / slen;
+    const lbl = document.createElementNS(NS, 'text');
+    lbl.setAttribute('x', String(e.lx));
+    lbl.setAttribute('y', String(e.ly + 4));
+    lbl.setAttribute('text-anchor', 'middle');
+    lbl.setAttribute('font-family', 'var(--ff-mono)');
+    lbl.setAttribute('font-size', '12');
+    lbl.setAttribute('fill', 'var(--on-surface)');
+    if (lbl) lbl.textContent = String(e.w);
+    edgeNodes.push(lbl);
+  });
+  svgEdges.replaceChildren(...edgeNodes);
 
-        const x1 = startNode.x + sux * (R + 6);
-        const y1 = startNode.y + suy * (R + 6);
-        const x2 = endNode.x - sux * (R + 8);
-        const y2 = endNode.y - suy * (R + 8);
+  const vertexNodes = [];
+  preset.nodes.forEach(n => {
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('transform', `translate(${n.x}, ${n.y})`);
 
-        const midX = (n1.x + n2.x) / 2;
-        const midY = (n1.y + n2.y) / 2;
-        const pillW = 28;
-        const pillH = 20;
+    const circle = document.createElementNS(NS, 'circle');
+    circle.setAttribute('r', '18');
+    let cls = 'node-circle';
+    if (frame.currNode === n.id) cls += ' is-active';
+    else if (frame.targetNode === n.id) cls += ' is-target';
+    else if (frame.visited[n.id]) cls += ' is-visited';
+    circle.setAttribute('class', cls);
+    g.appendChild(circle);
 
-        // Split edge into two segments around the pill so line never runs under pill
-        const halfGap = 16;
-        const px1 = midX - sux * halfGap;
-        const py1 = midY - suy * halfGap;
-        const px2 = midX + sux * halfGap;
-        const py2 = midY + suy * halfGap;
+    const idText = document.createElementNS(NS, 'text');
+    idText.setAttribute('x', '0');
+    idText.setAttribute('y', '4');
+    idText.setAttribute('text-anchor', 'middle');
+    idText.setAttribute('font-family', 'var(--ff-sans)');
+    idText.setAttribute('font-size', '14');
+    idText.setAttribute('fill', 'var(--on-surface)');
+    if (idText) idText.textContent = String(n.id);
+    g.appendChild(idText);
 
-        const lineClass = 'graph-edge' + (isRelaxed ? ' is-relaxed' : isExamining ? ' is-examining' : '');
+    const dVal = frame.dist[n.id] === Infinity ? '∞' : String(frame.dist[n.id]);
+    const distBadge = document.createElementNS(NS, 'rect');
+    distBadge.setAttribute('x', '-14');
+    distBadge.setAttribute('y', '-32');
+    distBadge.setAttribute('width', '28');
+    distBadge.setAttribute('height', '15');
+    distBadge.setAttribute('rx', '7.5');
+    distBadge.setAttribute('fill', 'var(--surface-container)');
+    g.appendChild(distBadge);
 
-        const seg1 = document.createElementNS(svgNS, 'line');
-        seg1.setAttribute('x1', x1.toFixed(1));
-        seg1.setAttribute('y1', y1.toFixed(1));
-        seg1.setAttribute('x2', px1.toFixed(1));
-        seg1.setAttribute('y2', py1.toFixed(1));
-        seg1.setAttribute('class', lineClass);
-        seg1.setAttribute('pointer-events', 'none');
+    const distText = document.createElementNS(NS, 'text');
+    distText.setAttribute('x', '0');
+    distText.setAttribute('y', '-21');
+    distText.setAttribute('text-anchor', 'middle');
+    distText.setAttribute('font-family', 'var(--ff-mono)');
+    distText.setAttribute('font-size', '11');
+    distText.setAttribute('fill', 'var(--on-surface)');
+    if (distText) distText.textContent = dVal;
+    g.appendChild(distText);
 
-        const seg2 = document.createElementNS(svgNS, 'line');
-        seg2.setAttribute('x1', px2.toFixed(1));
-        seg2.setAttribute('y1', py2.toFixed(1));
-        seg2.setAttribute('x2', x2.toFixed(1));
-        seg2.setAttribute('y2', y2.toFixed(1));
-        seg2.setAttribute('class', lineClass);
-        seg2.setAttribute('pointer-events', 'none');
-        if (isExamining) {
-          seg2.setAttribute('marker-end', 'url(#lumi-caret)');
-        }
+    vertexNodes.push(g);
+  });
+  svgNodes.replaceChildren(...vertexNodes);
+}
 
-        edgeEls.push(seg1, seg2);
+function updateViz() {
+  try {
+    const preset = PRESETS[state.presetIndex];
+    const frames = TRACES[state.presetIndex];
+    if (state.stepIndex < 0) state.stepIndex = 0;
+    if (state.stepIndex >= frames.length) state.stepIndex = frames.length - 1;
+    const frame = frames[state.stepIndex];
 
-        const pillRect = document.createElementNS(svgNS, 'rect');
-        pillRect.setAttribute('x', (midX - pillW / 2).toFixed(1));
-        pillRect.setAttribute('y', (midY - pillH / 2).toFixed(1));
-        pillRect.setAttribute('width', String(pillW));
-        pillRect.setAttribute('height', String(pillH));
-        pillRect.setAttribute('rx', '10');
-        pillRect.setAttribute('class', 'edge-pill-bg' + (isExamining ? ' is-examining' : ''));
-        pillRect.setAttribute('pointer-events', 'none');
+    // Step counter & metadata
+    document.getElementById('step-counter').textContent = `Step ${state.stepIndex + 1} / ${frames.length}`;
+    document.getElementById('graph-meta').textContent = `V = ${preset.V}, src = ${preset.src}`;
 
-        const pillText = document.createElementNS(svgNS, 'text');
-        pillText.setAttribute('x', midX.toFixed(1));
-        pillText.setAttribute('y', (midY + 4).toFixed(1));
-        pillText.setAttribute('class', 'edge-pill-text');
-        pillText.setAttribute('pointer-events', 'none');
-        if (pillText) pillText.textContent = String(e.weight);
+    // Code line highlighting
+    document.querySelectorAll('#code-surface .code-line').forEach(el => {
+      const ln = Number(el.dataset.line);
+      el.classList.toggle('is-active', ln === frame.activeLine);
+    });
 
-        pillEls.push(pillRect, pillText);
-      });
+    // Variable badges
+    const varStrip = document.getElementById('var-strip');
+    const chips = Object.entries(frame.vars).map(([k, v]) => {
+      const span = document.createElement('span');
+      span.className = 'var-chip';
+      if (span) span.textContent = `${k} = ${v}`;
+      return span;
+    });
+    varStrip.replaceChildren(...chips);
 
-      graph.nodes.forEach((node) => {
-        const g = document.createElementNS(svgNS, 'g');
-        g.setAttribute('transform', `translate(${node.x}, ${node.y})`);
+    // Graph SVG
+    renderGraph(preset, frame);
 
-        const isCurrent = snap.currentNode === node.id;
-        const isTarget = snap.examiningEdge && snap.examiningEdge.v === node.id;
-        const isVisited = snap.visited[node.id];
-        const isHighlighted = state.highlightedNode === node.id;
-
-        let cls = 'graph-node';
-        if (isCurrent) cls += ' is-active';
-        else if (isVisited) cls += ' is-visited';
-        if (isTarget) cls += ' is-target';
-        if (isHighlighted) cls += ' is-highlighted';
-        g.setAttribute('class', cls);
-        g.setAttribute('role', 'button');
-        g.setAttribute('tabindex', '0');
-        g.setAttribute('aria-label', `Node ${node.label}, distance ${snap.dist[node.id] === Infinity ? 'infinity' : snap.dist[node.id]}`);
-
-        const circle = document.createElementNS(svgNS, 'circle');
-        circle.setAttribute('cx', '0');
-        circle.setAttribute('cy', '0');
-        circle.setAttribute('r', String(R));
-        circle.setAttribute('class', 'node-circle');
-
-        const label = document.createElementNS(svgNS, 'text');
-        label.setAttribute('x', '0');
-        label.setAttribute('y', '-3');
-        label.setAttribute('class', 'node-label');
-        if (label) label.textContent = node.label;
-
-        const distText = document.createElementNS(svgNS, 'text');
-        distText.setAttribute('x', '0');
-        distText.setAttribute('y', '13');
-        distText.setAttribute('class', 'node-dist');
-        const dVal = snap.dist[node.id];
-        if (distText) distText.textContent = dVal === Infinity ? 'd:∞' : `d:${dVal}`;
-
-        g.append(circle, label, distText);
-
-        const toggleHighlight = () => {
-          state.highlightedNode = state.highlightedNode === node.id ? null : node.id;
-          updateViz();
-        };
-        g.addEventListener('click', toggleHighlight);
-        g.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter' || ev.key === ' ') {
-            ev.preventDefault();
-            toggleHighlight();
-          }
-        });
-
-        nodeEls.push(g);
-      });
-
-      layerEdges.replaceChildren(...edgeEls);
-      layerPills.replaceChildren(...pillEls);
-      layerNodes.replaceChildren(...nodeEls);
-    }
-
-    function renderHeap(snap) {
-      const heapList = document.getElementById('heap-list');
-      if (!heapList) return;
-
-      if (snap.heap.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'heap-empty';
-        if (empty) empty.textContent = 'empty [ ]';
-        heapList.replaceChildren(empty);
-        return;
-      }
-
-      const rows = snap.heap.map((item, idx) => {
-        const row = document.createElement('div');
-        const isStale = snap.visited[item.node];
-        const isTop = idx === 0;
-        const isHighlighted = state.highlightedNode === item.node;
-
+    // Min-Heap queue
+    const heapStrip = document.getElementById('heap-strip');
+    if (frame.heap.length === 0) {
+      const empty = document.createElement('span');
+      empty.className = 'heap-empty';
+      if (empty) empty.textContent = '[ empty ]';
+      heapStrip.replaceChildren(empty);
+    } else {
+      const items = frame.heap.map((item, idx) => {
+        const span = document.createElement('span');
         let cls = 'heap-item';
-        if (isTop) cls += ' is-top';
-        if (isStale) cls += ' is-stale';
-        if (isHighlighted) cls += ' is-highlighted';
-        row.className = cls;
-
-        const labelSpan = document.createElement('span');
-        if (labelSpan) labelSpan.textContent = `{dist: ${item.dist}, node: ${item.node}}`;
-
-        const badge = document.createElement('span');
-        badge.className = 'heap-badge';
-        if (isStale) {
-          if (badge) badge.textContent = 'stale';
-        } else if (isTop) {
-          if (badge) badge.textContent = 'min';
-        } else {
-          if (badge) badge.textContent = `#${idx + 1}`;
-        }
-
-        row.append(labelSpan, badge);
-        row.addEventListener('click', () => {
-          state.highlightedNode = state.highlightedNode === item.node ? null : item.node;
-          updateViz();
-        });
-        return row;
+        if (idx === 0) cls += ' is-top';
+        if (item.isStale) cls += ' is-stale';
+        span.className = cls;
+        if (span) span.textContent = `{${item.dist}, ${item.node}}${item.isStale ? ' stale' : ''}`;
+        return span;
       });
-
-      heapList.replaceChildren(...rows);
+      heapStrip.replaceChildren(...items);
     }
 
-    function renderDistTable(graph, snap) {
-      const tbody = document.getElementById('dist-tbody');
-      if (!tbody) return;
+    // State Arrays (dist[] and visited[])
+    const arrayGrid = document.getElementById('array-grid');
+    arrayGrid.style.setProperty('--cols', String(preset.V));
+    const cells = [];
 
-      const rows = graph.nodes.map((node) => {
-        const tr = document.createElement('tr');
-        const isCurrent = snap.currentNode === node.id;
-        const isHighlighted = state.highlightedNode === node.id;
+    const makeCell = (text, extraClass) => {
+      const div = document.createElement('div');
+      div.className = extraClass ? `arr-cell ${extraClass}` : 'arr-cell';
+      if (div) div.textContent = text;
+      return div;
+    };
 
-        if (isCurrent) tr.classList.add('is-active');
-        else if (isHighlighted) tr.classList.add('is-highlighted');
+    cells.push(makeCell('idx', 'is-head'));
+    for (let i = 0; i < preset.V; i++) cells.push(makeCell(String(i), 'is-head'));
 
-        const tdNode = document.createElement('td');
-        if (tdNode) tdNode.textContent = node.id === graph.src ? `${node.label} (src)` : node.label;
-
-        const tdDist = document.createElement('td');
-        const dVal = snap.dist[node.id];
-        if (tdDist) tdDist.textContent = dVal === Infinity ? '∞' : String(dVal);
-
-        const tdVis = document.createElement('td');
-        const pill = document.createElement('span');
-        const settled = snap.visited[node.id];
-        pill.className = 'status-pill' + (settled ? ' is-settled' : '');
-        if (pill) pill.textContent = settled ? 'true' : 'false';
-        tdVis.appendChild(pill);
-
-        tr.append(tdNode, tdDist, tdVis);
-        tr.addEventListener('click', () => {
-          state.highlightedNode = state.highlightedNode === node.id ? null : node.id;
-          updateViz();
-        });
-        return tr;
-      });
-
-      tbody.replaceChildren(...rows);
+    cells.push(makeCell('dist[]', 'is-row-label'));
+    for (let i = 0; i < preset.V; i++) {
+      const val = frame.dist[i] === Infinity ? '∞' : String(frame.dist[i]);
+      cells.push(makeCell(val, frame.updatedIdx === i ? 'is-updated' : ''));
     }
 
-    function showErrorFallback(containerId, error) {
-      console.error(`Render error in ${containerId}:`, error);
-      const container = document.getElementById(containerId);
-      if (container) {
-        const card = document.createElement('div');
-        card.className = 'error-fallback-card';
-        card.style.cssText = 'padding: 16px; background: var(--surface-dim); border-radius: 16px; text-align: center; color: var(--on-surface-variant);';
-        const title = document.createElement('p');
-        title.className = 'lumi-body-m';
-        title.style.margin = '0';
-        if (title) title.textContent = 'Visualization Error';
-        card.appendChild(title);
-        container.replaceChildren(card);
-      }
+    cells.push(makeCell('visited', 'is-row-label'));
+    for (let i = 0; i < preset.V; i++) {
+      const val = frame.visited[i] ? 'T' : 'F';
+      cells.push(makeCell(val, frame.lockedIdx === i ? 'is-locked' : ''));
     }
+    arrayGrid.replaceChildren(...cells);
 
-    function updateViz() {
-      const graph = PRESETS[state.presetId] || PRESETS['5-node'];
-      const snap = snapshots[state.stepIndex] || snapshots[0];
+    // Intuition note & action badge
+    document.getElementById('action-badge').textContent = frame.actionBadge;
+    document.getElementById('intuition-text').textContent = frame.intuitionNote;
 
-      const counterEl = document.getElementById('step-counter');
-      if (counterEl) counterEl.textContent = `Step ${state.stepIndex + 1} / ${snapshots.length}`;
+    // Button disabled states
+    document.getElementById('btn-prev').disabled = state.stepIndex === 0;
+    document.getElementById('btn-next').disabled = state.stepIndex === frames.length - 1;
+  } catch (err) {
+    showErrorFallback('graph-svg', err);
+  }
+}
 
-      const srcInfoEl = document.getElementById('source-info');
-      if (srcInfoEl) srcInfoEl.textContent = `Source Node: ${graph.src}`;
+function syncControlsFromState() {
+  const chips = [document.getElementById('preset-0'), document.getElementById('preset-1')];
+  chips.forEach((chip, idx) => {
+    if (!chip) return;
+    const active = idx === state.presetIndex;
+    chip.classList.toggle('is-active', active);
+    chip.setAttribute('aria-selected', active ? 'true' : 'false');
+    chip.setAttribute('tabindex', active ? '0' : '-1');
+  });
+}
 
-      const actionTagEl = document.getElementById('action-tag');
-      if (actionTagEl) actionTagEl.textContent = snap.actionType;
+function saveUserState() {
+  if (window.pageVault?.save) {
+    window.pageVault.save('viz.state', {
+      presetIndex: state.presetIndex,
+      stepIndex: state.stepIndex
+    }).catch(() => {});
+  }
+}
 
-      const explEl = document.getElementById('explanation-text');
-      if (explEl) explEl.textContent = snap.explanation;
+function applySavedState(raw) {
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw); } catch (_) { return false; }
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  if (Number.isInteger(raw.presetIndex) && raw.presetIndex >= 0 && raw.presetIndex < PRESETS.length) {
+    state.presetIndex = raw.presetIndex;
+  }
+  if (Number.isInteger(raw.stepIndex) && raw.stepIndex >= 0) {
+    state.stepIndex = Math.min(raw.stepIndex, TRACES[state.presetIndex].length - 1);
+  }
+  stopPlayback();
+  syncControlsFromState();
+  updateViz();
+  return true;
+}
 
-      const backBtn = document.getElementById('btn-back');
-      const fwdBtn = document.getElementById('btn-forward');
-      if (backBtn) backBtn.disabled = state.stepIndex <= 0;
-      if (fwdBtn) fwdBtn.disabled = state.stepIndex >= snapshots.length - 1;
+// Preset tabs
+[document.getElementById('preset-0'), document.getElementById('preset-1')].forEach((chip, idx, chips) => {
+  chip.addEventListener('click', () => {
+    stopPlayback();
+    state.presetIndex = idx;
+    state.stepIndex = 0;
+    syncControlsFromState();
+    updateViz();
+    saveUserState();
+  });
+  chip.addEventListener('keydown', (e) => {
+    if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) return;
+    e.preventDefault();
+    const next = chips[(idx + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : chips.length - 1)) % chips.length];
+    next.focus();
+    next.click();
+  });
+});
 
-      try { renderGraph(graph, snap); } catch (err) { showErrorFallback('graph-zone', err); }
-      try { renderHeap(snap); } catch (err) { showErrorFallback('heap-list', err); }
-      try { renderDistTable(graph, snap); } catch (err) { showErrorFallback('dist-tbody', err); }
-    }
+// Playback & step buttons
+document.getElementById('btn-prev').addEventListener('click', () => {
+  stopPlayback();
+  if (state.stepIndex > 0) {
+    state.stepIndex -= 1;
+    updateViz();
+    saveUserState();
+  }
+});
 
-    function switchPreset(presetId) {
-      if (!PRESETS[presetId]) return;
-      stopAutoPlay();
-      state.presetId = presetId;
-      state.stepIndex = 0;
-      state.highlightedNode = null;
-      snapshots = buildDijkstraSnapshots(PRESETS[state.presetId]);
-      syncControlsFromState();
-      updateViz();
-      saveUserState();
-    }
+document.getElementById('btn-next').addEventListener('click', () => {
+  stopPlayback();
+  const maxIdx = TRACES[state.presetIndex].length - 1;
+  if (state.stepIndex < maxIdx) {
+    state.stepIndex += 1;
+    updateViz();
+    saveUserState();
+  }
+});
 
-    // Preset Tabs + Arrow Key Navigation
-    const presetTabs = [document.getElementById('preset-5'), document.getElementById('preset-3')];
-    presetTabs.forEach((tab, idx) => {
-      if (!tab) return;
-      tab.addEventListener('click', () => {
-        switchPreset(idx === 0 ? '5-node' : '3-node');
-      });
-      tab.addEventListener('keydown', (e) => {
-        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-        e.preventDefault();
-        const nextIdx = (idx + 1) % presetTabs.length;
-        presetTabs[nextIdx].focus();
-        presetTabs[nextIdx].click();
-      });
-    });
+document.getElementById('btn-play').addEventListener('click', () => {
+  if (state.isPlaying) {
+    stopPlayback();
+  } else {
+    startPlayback();
+  }
+});
 
-    // Transport Controls
-    document.getElementById('btn-back')?.addEventListener('click', () => {
-      stopAutoPlay();
-      if (state.stepIndex > 0) {
-        state.stepIndex -= 1;
-        updateViz();
-        saveUserState();
-      }
-    });
+document.getElementById('btn-reset').addEventListener('click', () => {
+  stopPlayback();
+  state.stepIndex = 0;
+  updateViz();
+  saveUserState();
+});
 
-    document.getElementById('btn-forward')?.addEventListener('click', () => {
-      stopAutoPlay();
-      if (state.stepIndex < snapshots.length - 1) {
-        state.stepIndex += 1;
-        updateViz();
-        saveUserState();
-      }
-    });
+function showErrorFallback(containerId, error) {
+  console.error(`Render error in ${containerId}:`, error);
+  const container = document.getElementById(containerId);
+  if (container && container.parentElement) {
+    const card = document.createElement('div');
+    card.className = 'error-fallback-card';
+    card.dataset.error = String((error && error.message) || error || 'unknown').slice(0, 160);
+    card.style.cssText = 'padding: var(--lumi-sys-spacing--l, 16px); background: var(--lumi-sys-color--surface-dim, #f2f0f0); border-radius: var(--lumi-sys-shape--medium, 12px); text-align: center; color: var(--lumi-sys-color--on-surface-variant, rgba(0,0,0,0.62));';
+    const title = document.createElement('p');
+    title.className = 'lumi-body-m';
+    title.style.margin = '0';
+    if (title) title.textContent = 'Visualization Unavailable';
+    const sub = document.createElement('p');
+    sub.className = 'lumi-body-s';
+    sub.style.margin = '4px 0 0 0';
+    if (sub) sub.textContent = 'Unable to update algorithm step.';
+    card.append(title, sub);
+    container.parentElement.replaceChildren(card);
+  }
+}
 
-    document.getElementById('btn-play')?.addEventListener('click', () => {
-      if (state.isPlaying) {
-        stopAutoPlay();
-      } else {
-        startAutoPlay();
-      }
-    });
+(async function hydrateState() {
+  if (!window.pageVault) {
+    syncControlsFromState();
+    updateViz();
+    return;
+  }
+  window.pageVault.onRestore?.(async () => {
+    const next = await window.pageVault.load('viz.state');
+    if (next !== undefined) applySavedState(next);
+  });
+  try {
+    await window.pageVault.ready;
+    const saved = await window.pageVault.load('viz.state');
+    if (saved !== undefined && applySavedState(saved)) return;
+  } catch (_) {}
+  syncControlsFromState();
+  updateViz();
+})();
 
-    document.getElementById('btn-reset')?.addEventListener('click', () => {
-      stopAutoPlay();
-      state.stepIndex = 0;
-      state.highlightedNode = null;
-      updateViz();
-      saveUserState();
-    });
-
-    // PageVault State Persistence
-    function applySavedState(raw) {
-      if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (_) { return false; } }
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
-      if (typeof raw.presetId === 'string' && PRESETS[raw.presetId]) {
-        state.presetId = raw.presetId;
-        snapshots = buildDijkstraSnapshots(PRESETS[state.presetId]);
-      }
-      if (Number.isInteger(raw.stepIndex) && raw.stepIndex >= 0 && raw.stepIndex < snapshots.length) {
-        state.stepIndex = raw.stepIndex;
-      } else {
-        state.stepIndex = 0;
-      }
-      syncControlsFromState();
-      updateViz();
-      return true;
-    }
-
-    function saveUserState() {
-      if (window.pageVault?.save) {
-        window.pageVault.save('viz.state', { presetId: state.presetId, stepIndex: state.stepIndex }).catch(() => {});
-      }
-    }
-
-    (async function hydrateState() {
-      if (!window.pageVault) { syncControlsFromState(); updateViz(); return; }
-      window.pageVault.onRestore?.(async () => {
-        const next = await window.pageVault.load('viz.state');
-        if (next !== undefined) applySavedState(next);
-      });
-      try {
-        await window.pageVault.ready;
-        const saved = await window.pageVault.load('viz.state');
-        if (saved !== undefined && applySavedState(saved)) return;
-      } catch (_) {}
-      syncControlsFromState();
-      updateViz();
-    })();
-
-    // Theme & Auto-Resize Sync
-    const applyTheme = t => { document.documentElement.setAttribute('data-theme', t); if (typeof updateViz === 'function') updateViz(); };
-    if (!document.documentElement.hasAttribute('data-theme') && window.matchMedia?.('(prefers-color-scheme: dark)').matches) applyTheme('dark');
-    window.addEventListener('message', e => { if (e.data?.type === 'set-theme' || e.data?.type === 'APPLY_THEME') applyTheme(e.data.theme); });
-    (function autoResize() {
-      function notifyHeight() {
-        const root = document.querySelector('.widget-container') || document.body;
-        const h = Math.ceil(Math.max(root.getBoundingClientRect().bottom, root.scrollHeight));
-        window.parent.postMessage({ type: 'widget-resize', height: h }, '*');
-      }
-      window.addEventListener('load', () => setTimeout(notifyHeight, 120));
-      new ResizeObserver(notifyHeight).observe(document.documentElement);
-    })();
-  </script>
+const applyTheme = t => {
+  document.documentElement.setAttribute('data-theme', t);
+  if (typeof updateViz === 'function') updateViz();
+};
+if (!document.documentElement.hasAttribute('data-theme') && window.matchMedia?.('(prefers-color-scheme: dark)').matches) applyTheme('dark');
+window.addEventListener('message', e => {
+  if (e.data?.type === 'set-theme' || e.data?.type === 'APPLY_THEME') applyTheme(e.data.theme);
+});
+(function autoResize() {
+  function notifyHeight() {
+    const root = document.querySelector('.widget-container') || document.body;
+    const h = Math.ceil(Math.max(root.getBoundingClientRect().bottom, root.scrollHeight));
+    window.parent.postMessage({ type: 'widget-resize', height: h }, '*');
+  }
+  window.addEventListener('load', () => setTimeout(notifyHeight, 120));
+  new ResizeObserver(notifyHeight).observe(document.documentElement);
+})();
+</script>
 
 <script>/*luminous-slider-normalizer*/(function(){function f(r){if(!r||r.type!=='range')return;var mn=parseFloat(r.min||'0'),mx=parseFloat(r.max||'100'),v=parseFloat(r.value);if(isNaN(v))v=(mn+mx)/2;var rt=mx>mn?Math.max(0,Math.min(1,(v-mn)/(mx-mn))):0.5,pv=(rt*100)+'%',rv=String(rt);if(r.style.getPropertyValue('--progress')!==pv)r.style.setProperty('--progress',pv);if(r.style.getPropertyValue('--progress-ratio')!==rv)r.style.setProperty('--progress-ratio',rv);if(r.style.getPropertyValue('--slider-fill'))r.style.removeProperty('--slider-fill');}function all(){document.querySelectorAll('input[type="range"], .lumi-slider').forEach(f);}document.addEventListener('input',function(e){f(e.target);});document.addEventListener('change',function(e){f(e.target);});window.addEventListener('message',function(e){var d=e&&e.data;if(d&&(d.type==='SUPPLEMENTAL_DATA_UPDATE'||d.type==='RESTORE_STATE')){all();setTimeout(all,0);setTimeout(all,50);}});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){all();setTimeout(all,0);});else{all();setTimeout(all,0);}})();</script>
 
