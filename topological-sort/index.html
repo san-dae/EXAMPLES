@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shortest Path in a DAG — DFS vs Kahn's Visual Simulation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b0f19;
+      color: #e2e8f0;
+    }
+    .glass-panel {
+      background: rgba(17, 24, 39, 0.85);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      backdrop-filter: blur(12px);
+    }
+    .node-transition {
+      transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .edge-transition {
+      transition: stroke 0.3s ease, stroke-width 0.3s ease, opacity 0.3s ease;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      70% { transform: scale(1.25); opacity: 0; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .active-pulse {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: pulse-ring 1.6s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Header -->
+  <header class="border-b border-slate-800 bg-slate-950/90 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 font-mono font-bold text-sm">DAG</span>
+          <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Shortest Path in a DAG: Why Topo Sort Works</h1>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">
+          Visualizing the <span class="text-amber-400 font-medium">2-Phase Separation</span>: Phase 1 finds dependency order (ignoring source 0) &rarr; Phase 2 drops <code class="text-emerald-400 font-mono bg-emerald-950/60 px-1.5 py-0.5 rounded">dist[0] = 0</code> into that order.
+        </p>
+      </div>
+
+      <!-- Mode & Preset Selectors -->
+      <div class="flex flex-wrap items-center gap-3">
+        <!-- Approach Tabs -->
+        <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-800">
+          <button id="btn-mode-dfs" onclick="setMode('dfs')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow">
+            1. DFS + Stack
+          </button>
+          <button id="btn-mode-kahn" onclick="setMode('kahn')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+            2. Kahn's (BFS) + Queue
+          </button>
+        </div>
+
+        <!-- Preset Selector -->
+        <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-800">
+          <button id="btn-preset-a" onclick="setPreset('A')" class="px-3 py-2 rounded-lg text-xs font-medium transition-all bg-slate-800 text-cyan-300 border border-cyan-500/30">
+            Preset A: Standard DAG
+          </button>
+          <button id="btn-preset-b" onclick="setPreset('B')" class="px-3 py-2 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white">
+            Preset B: Nodes Before Source 0
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- Left Column: Interactive Graph & Controls (7 cols) -->
+    <div class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- Phase Banner + Step Controls -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span id="phase-badge" class="px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            Phase 1: Topo Sort
+          </span>
+          <span id="step-counter" class="text-xs font-mono text-slate-400">Step 0 / 0</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="resetSim()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition active:scale-95" title="Reset">
+            Reset
+          </button>
+          <button id="btn-prev" onclick="prevStep()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-semibold border border-slate-700 transition active:scale-95">
+            &larr; Prev
+          </button>
+          <button id="btn-play" onclick="togglePlay()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-950/50 transition active:scale-95">
+            Auto Play
+          </button>
+          <button id="btn-next" onclick="nextStep()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold shadow-lg shadow-indigo-950/50 transition active:scale-95">
+            Next &rarr;
+          </button>
+        </div>
+      </div>
+
+      <!-- Plain-English Explanation Box -->
+      <div id="explanation-box" class="glass-panel rounded-2xl p-4 border-l-4 border-l-indigo-500">
+        <div class="flex items-start gap-3">
+          <div class="mt-0.5 w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0 text-xs font-bold">?</div>
+          <div>
+            <h2 id="step-title" class="text-sm font-bold text-white">Ready to Start</h2>
+            <p id="step-desc" class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
+              Click <strong>Next</strong> or <strong>Auto Play</strong> to see how Phase 1 builds the topological order completely blind to Source 0, and how Phase 2 uses that order to guarantee shortest paths in a single pass.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SVG Graph Canvas -->
+      <div class="glass-panel rounded-2xl p-3 sm:p-4 flex-1 flex flex-col justify-between relative overflow-hidden min-h-[360px]">
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pb-2 border-b border-slate-800/80">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-700 border border-slate-500"></span> Unvisited</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Active / Visiting</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span> In Topo Order</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Distance Finalized</span>
+          </div>
+          <span class="font-mono text-slate-500">Source = Node 0</span>
+        </div>
+
+        <!-- Responsive SVG Container -->
+        <div class="w-full flex-1 flex items-center justify-center my-2">
+          <svg id="graph-svg" viewBox="0 0 640 330" class="w-full h-auto max-h-[350px] select-none">
+            <defs>
+              <!-- Arrowhead markers for different edge states -->
+              <marker id="arrow-default" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#475569" />
+              </marker>
+              <marker id="arrow-explore" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#f59e0b" />
+              </marker>
+              <marker id="arrow-relax" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#10b981" />
+              </marker>
+              <marker id="arrow-skip" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#64748b" />
+              </marker>
+            </defs>
+            <g id="edges-layer"></g>
+            <g id="nodes-layer"></g>
+          </svg>
+        </div>
+
+        <!-- Preset Insight Footer -->
+        <div id="preset-note" class="text-xs text-slate-400 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+          <strong>Preset A Note:</strong> Notice how Node 2 has two incoming paths (<code class="text-slate-300">0&rarr;1&rarr;2</code> cost 5, and <code class="text-slate-300">0&rarr;4&rarr;2</code> cost 3). Topo sort guarantees BOTH 1 and 4 finish before 2 is processed!
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Data Structures & Distance Array (5 cols) -->
+    <div class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- Phase 1 Structure: DFS Stack OR Kahn's Indegree + Queue -->
+      <div class="glass-panel rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="ds-title" class="text-xs font-bold uppercase tracking-wider text-amber-400">
+            Phase 1 Structure: DFS Stack (Post-Order)
+          </h3>
+          <span id="ds-subtitle" class="text-[11px] font-mono text-slate-400">Top = Pop First</span>
+        </div>
+
+        <!-- DFS Stack View -->
+        <div id="dfs-panel" class="space-y-2">
+          <p class="text-xs text-slate-400">
+            When DFS finishes all outgoing edges of <code class="text-slate-200">u</code>, it pushes <code class="text-slate-200">u</code> onto the stack. Popping later puts <code class="text-slate-200">u</code> <strong>before</strong> all its descendants.
+          </p>
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 min-h-[76px] flex items-center gap-2 overflow-x-auto">
+            <span class="text-[11px] font-mono text-slate-500 shrink-0">TOP &rarr;</span>
+            <div id="dfs-stack-items" class="flex items-center gap-2">
+              <span class="text-xs font-mono text-slate-600 italic">[ empty stack ]</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kahn's Queue + Indegree View -->
+        <div id="kahn-panel" class="hidden space-y-3">
+          <div>
+            <div class="text-[11px] font-mono text-slate-400 mb-1.5">Indegree Array (Incoming Dependencies Left):</div>
+            <div id="kahn-indegree-grid" class="grid grid-cols-6 gap-1.5"></div>
+          </div>
+          <div>
+            <div class="text-[11px] font-mono text-slate-400 mb-1.5">BFS Queue (<code class="text-amber-300">indegree == 0</code>):</div>
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 min-h-[54px] flex items-center gap-2 overflow-x-auto">
+              <span class="text-[11px] font-mono text-slate-500 shrink-0">FRONT &rarr;</span>
+              <div id="kahn-queue-items" class="flex items-center gap-2">
+                <span class="text-xs font-mono text-slate-600 italic">[ empty queue ]</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Topological Ordering Strip (Bridge between Phase 1 & Phase 2) -->
+      <div class="glass-panel rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400">
+            Topological Order (Left &rarr; Right)
+          </h3>
+          <span class="text-[11px] font-mono text-slate-400">All Arrows Point &rarr;</span>
+        </div>
+        <p class="text-xs text-slate-400 mb-3">
+          In Phase 2, we walk this exact order left-to-right. Any node to the <strong>left</strong> of Source 0 cannot be reached from 0 (stays <code class="text-slate-200">&infin;</code>).
+        </p>
+        <div id="topo-order-strip" class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 min-h-[64px] flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-mono text-slate-600 italic">Waiting for Phase 1...</span>
+        </div>
+      </div>
+
+      <!-- Distance Array Table (Phase 2 Output) -->
+      <div class="glass-panel rounded-2xl p-4 flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              Distance Array from Source 0
+            </h3>
+            <span class="text-[11px] font-mono text-slate-400">dist[0] = 0</span>
+          </div>
+          <p class="text-xs text-slate-400 mb-3">
+            Relaxation rule: <code class="text-emerald-300 font-mono text-[11px]">dist[v] = min(dist[v], dist[u] + wt)</code> (only when <code class="text-slate-200">dist[u] != &infin;</code>).
+          </p>
+
+          <div id="distance-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+        </div>
+
+        <!-- Key Mental Model Takeaway -->
+        <div class="mt-4 pt-3 border-t border-slate-800/80 text-xs text-slate-300 bg-indigo-950/30 border border-indigo-500/20 rounded-xl p-3">
+          <span class="font-bold text-indigo-300">Why Source 0 isn't needed in Phase 1:</span>
+          Phase 1 only answers <em>"Which nodes must be computed before which?"</em> Once we have that safe order, dropping <code class="text-emerald-400 font-mono">dist[0] = 0</code> in Phase 2 lets shortest distances ripple strictly forward without ever needing to backtrack!
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. GRAPH PRESETS DATA
+    // =========================================================================
+    const PRESETS = {
+      A: {
+        name: 'Preset A: Standard DAG',
+        V: 6,
+        // Coordinates carefully spaced for clean SVG arrow rendering
+        positions: [
+          { x: 90,  y: 165 }, // 0
+          { x: 250, y: 75  }, // 1
+          { x: 420, y: 120 }, // 2
+          { x: 560, y: 165 }, // 3
+          { x: 250, y: 255 }, // 4
+          { x: 420, y: 255 }, // 5
+        ],
+        edges: [
+          { u: 0, v: 1, wt: 2 },
+          { u: 0, v: 4, wt: 1 },
+          { u: 4, v: 5, wt: 4 },
+          { u: 4, v: 2, wt: 2 },
+          { u: 1, v: 2, wt: 3 },
+          { u: 2, v: 3, wt: 6 },
+          { u: 5, v: 3, wt: 1 },
+        ],
+        note: '<strong>Preset A Note:</strong> Node 2 has two incoming paths (<code>0&rarr;1&rarr;2</code> = 5, and <code>0&rarr;4&rarr;2</code> = 3). Topo sort guarantees BOTH 1 and 4 finish before 2 is processed!'
+      },
+      B: {
+        name: 'Preset B: Nodes Before Source 0',
+        V: 6,
+        positions: [
+          { x: 230, y: 165 }, // 0 (Source in middle!)
+          { x: 390, y: 80  }, // 1
+          { x: 540, y: 80  }, // 2
+          { x: 390, y: 250 }, // 3
+          { x: 540, y: 250 }, // 4
+          { x: 80,  y: 165 }, // 5 (Points INTO 0 and 1!)
+        ],
+        edges: [
+          { u: 5, v: 0, wt: 3  },
+          { u: 5, v: 1, wt: 10 },
+          { u: 0, v: 1, wt: 2  },
+          { u: 1, v: 2, wt: 3  },
+          { u: 0, v: 3, wt: 4  },
+          { u: 2, v: 4, wt: 1  },
+          { u: 3, v: 4, wt: 2  },
+        ],
+        note: '<strong>Preset B Note (The "Aha!" Graph):</strong> Node 5 points <em>into</em> Source 0! Watch how Phase 1 puts Node 5 <strong>before</strong> Node 0 in the topo order, and Phase 2 safely skips Node 5 because <code>dist[5] == &infin;</code> (unreachable from 0).'
+      }
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let currentMode = 'dfs'; // 'dfs' | 'kahn'
+    let currentPreset = 'A';
+    let steps = [];
+    let currentStepIdx = 0;
+    let playInterval = null;
+
+    // =========================================================================
+    // 3. STEP GENERATOR (PRE-COMPUTES EVERY VISUAL STATE SNAPSHOT)
+    // =========================================================================
+    function buildSteps(mode, presetKey) {
+      const preset = PRESETS[presetKey];
+      const V = preset.V;
+      const adj = Array.from({ length: V }, () => []);
+      preset.edges.forEach((e, idx) => {
+        adj[e.u].push({ to: e.v, wt: e.wt, edgeIdx: idx });
+      });
+
+      const recordedSteps = [];
+      const INF = Infinity;
+
+      // Helper to clone state cleanly
+      const snap = (overrides) => ({
+        phase: 1,
+        title: '',
+        desc: '',
+        activeNode: null,
+        activeEdgeIdx: null,
+        edgeState: {}, // edgeIdx -> 'explore' | 'relax' | 'skip'
+        nodeStatus: Array(V).fill('unvisited'), // 'unvisited' | 'visiting' | 'topo' | 'finalized' | 'skipped'
+        stack: [],
+        queue: [],
+        indegree: Array(V).fill(0),
+        topoOrder: [],
+        activeTopoIdx: null,
+        dist: Array(V).fill(INF),
+        updatedDistIdx: null,
+        ...overrides
+      });
+
+      // -----------------------------------------------------------------------
+      // APPROACH 1: DFS + STACK
+      // -----------------------------------------------------------------------
+      if (mode === 'dfs') {
+        const visited = Array(V).fill(false);
+        const nodeStatus = Array(V).fill('unvisited');
+        const stack = [];
+
+        recordedSteps.push(snap({
+          phase: 1,
+          title: 'Phase 1 Start: DFS Post-Order Topological Sort',
+          desc: 'We completely ignore weights and Source 0 for now. Our only goal is to order nodes so every arrow points forward. We loop i = 0 to ' + (V - 1) + ' and run DFS.',
+          nodeStatus: [...nodeStatus],
+          stack: [...stack]
+        }));
+
+        function dfs(u) {
+          visited[u] = true;
+          nodeStatus[u] = 'visiting';
+          recordedSteps.push(snap({
+            phase: 1,
+            title: `DFS Visit Node ${u}`,
+            desc: `Entering DFS(${u}). Marked Node ${u} as visited. Now exploring all outgoing neighbors of ${u} before pushing ${u} onto the stack.`,
+            activeNode: u,
+            nodeStatus: [...nodeStatus],
+            stack: [...stack]
+          }));
+
+          for (const edge of adj[u]) {
+            const v = edge.to;
+            if (!visited[v]) {
+              recordedSteps.push(snap({
+                phase: 1,
+                title: `Explore Edge ${u} → ${v}`,
+                desc: `Neighbor ${v} is unvisited, so DFS goes deeper into Node ${v} first. Node ${u} must wait until ${v} finishes!`,
+                activeNode: u,
+                activeEdgeIdx: edge.edgeIdx,
+                edgeState: { [edge.edgeIdx]: 'explore' },
+                nodeStatus: [...nodeStatus],
+                stack: [...stack]
+              }));
+              dfs(v);
+            } else {
+              recordedSteps.push(snap({
+                phase: 1,
+                title: `Edge ${u} → ${v} (Already Visited)`,
+                desc: `Neighbor ${v} was already visited (and is either currently active or already on the stack). No need to re-explore.`,
+                activeNode: u,
+                activeEdgeIdx: edge.edgeIdx,
+                edgeState: { [edge.edgeIdx]: 'skip' },
+                nodeStatus: [...nodeStatus],
+                stack: [...stack]
+              }));
+            }
+          }
+
+          stack.push(u);
+          nodeStatus[u] = 'topo';
+          recordedSteps.push(snap({
+            phase: 1,
+            title: `DFS(${u}) Finished → Push ${u} to Stack`,
+            desc: `All paths starting from Node ${u} have finished! Pushing ${u} onto the stack guarantees ${u} will be popped BEFORE any node it can reach.`,
+            activeNode: u,
+            nodeStatus: [...nodeStatus],
+            stack: [...stack]
+          }));
+        }
+
+        for (let i = 0; i < V; i++) {
+          if (!visited[i]) {
+            dfs(i);
+          }
+        }
+
+        // Pop stack to form topological order
+        const topoOrder = [...stack].reverse();
+        recordedSteps.push(snap({
+          phase: 1,
+          title: 'Phase 1 Complete: Popping Stack Gives Topological Order',
+          desc: `Popping elements from top to bottom yields [${topoOrder.join(', ')}]. Notice that in this left-to-right order, every directed edge points strictly forward!`,
+          nodeStatus: Array(V).fill('topo'),
+          stack: [...stack],
+          topoOrder: [...topoOrder]
+        }));
+
+        runPhase2(recordedSteps, V, adj, topoOrder, stack, [], Array(V).fill(0));
+      }
+
+      // -----------------------------------------------------------------------
+      // APPROACH 2: KAHN'S (BFS) + QUEUE
+      // -----------------------------------------------------------------------
+      if (mode === 'kahn') {
+        const indegree = Array(V).fill(0);
+        preset.edges.forEach(e => indegree[e.v]++);
+        const nodeStatus = Array(V).fill('unvisited');
+        const queue = [];
+        const topoOrder = [];
+
+        recordedSteps.push(snap({
+          phase: 1,
+          title: 'Phase 1 Start: Compute Indegrees (Kahn\'s Algorithm)',
+          desc: 'Ignoring edge weights and Source 0, we count how many incoming edges (prerequisites) each node has. Nodes with indegree 0 have no prerequisites.',
+          indegree: [...indegree],
+          nodeStatus: [...nodeStatus]
+        }));
+
+        for (let i = 0; i < V; i++) {
+          if (indegree[i] === 0) {
+            queue.push(i);
+            nodeStatus[i] = 'visiting';
+          }
+        }
+
+        recordedSteps.push(snap({
+          phase: 1,
+          title: 'Enqueue All Zero-Indegree Nodes',
+          desc: `Nodes [${queue.join(', ')}] have indegree 0, so nothing comes before them. Push them into the BFS queue.`,
+          indegree: [...indegree],
+          queue: [...queue],
+          nodeStatus: [...nodeStatus]
+        }));
+
+        while (queue.length > 0) {
+          const u = queue.shift();
+          topoOrder.push(u);
+          nodeStatus[u] = 'topo';
+
+          recordedSteps.push(snap({
+            phase: 1,
+            title: `Pop Node ${u} from Queue → Append to Topo Order`,
+            desc: `All prerequisites of Node ${u} are satisfied. We lock Node ${u} into the topological order and reduce the indegree of its outgoing neighbors.`,
+            activeNode: u,
+            indegree: [...indegree],
+            queue: [...queue],
+            topoOrder: [...topoOrder],
+            nodeStatus: [...nodeStatus]
+          }));
+
+          for (const edge of adj[u]) {
+            const v = edge.to;
+            indegree[v]--;
+            let extraNote = `Indegree of Node ${v} becomes ${indegree[v]}.`;
+            if (indegree[v] === 0) {
+              queue.push(v);
+              nodeStatus[v] = 'visiting';
+              extraNote += ` Since indegree hit 0, push Node ${v} into the queue!`;
+            }
+
+            recordedSteps.push(snap({
+              phase: 1,
+              title: `Remove Dependency ${u} → ${v}`,
+              desc: extraNote,
+              activeNode: u,
+              activeEdgeIdx: edge.edgeIdx,
+              edgeState: { [edge.edgeIdx]: 'explore' },
+              indegree: [...indegree],
+              queue: [...queue],
+              topoOrder: [...topoOrder],
+              nodeStatus: [...nodeStatus]
+            }));
+          }
+        }
+
+        recordedSteps.push(snap({
+          phase: 1,
+          title: 'Phase 1 Complete: Topological Order Ready',
+          desc: `Queue is empty! Our topological ordering is [${topoOrder.join(', ')}]. Every incoming path into any node appears to its left in this list.`,
+          indegree: [...indegree],
+          queue: [],
+          topoOrder: [...topoOrder],
+          nodeStatus: Array(V).fill('topo')
+        }));
+
+        runPhase2(recordedSteps, V, adj, topoOrder, [], [], indegree);
+      }
+
+      return recordedSteps;
+    }
+
+    // =========================================================================
+    // PHASE 2: SHARED SHORTEST PATH RELAXATION LOGIC
+    // =========================================================================
+    function runPhase2(recordedSteps, V, adj, topoOrder, stackSnapshot, queueSnapshot, indegreeSnapshot) {
+      const INF = Infinity;
+      const dist = Array(V).fill(INF);
+      dist[0] = 0;
+      const nodeStatus = Array(V).fill('topo');
+
+      recordedSteps.push({
+        phase: 2,
+        title: 'Phase 2 Start: Enter Source 0 (dist[0] = 0)',
+        desc: 'NOW Source 0 enters the picture! We set dist[0] = 0 and all other distances to ∞. We will walk through our topological order left-to-right.',
+        activeNode: 0,
+        activeEdgeIdx: null,
+        edgeState: {},
+        nodeStatus: [...nodeStatus],
+        stack: [...stackSnapshot],
+        queue: [...queueSnapshot],
+        indegree: [...indegreeSnapshot],
+        topoOrder: [...topoOrder],
+        activeTopoIdx: null,
+        dist: [...dist],
+        updatedDistIdx: 0
+      });
+
+      for (let idx = 0; idx < topoOrder.length; idx++) {
+        const u = topoOrder[idx];
+
+        if (dist[u] === INF) {
+          nodeStatus[u] = 'skipped';
+          const skippedEdges = {};
+          adj[u].forEach(e => { skippedEdges[e.edgeIdx] = 'skip'; });
+
+          recordedSteps.push({
+            phase: 2,
+            title: `Topo[${idx}] = Node ${u}: Unreachable from Source 0 (dist[${u}] == ∞)`,
+            desc: `Node ${u} sits BEFORE Source 0 in the topological order (or in a disconnected branch). Since dist[${u}] is ∞, Source 0 can never reach Node ${u}. We skip its outgoing edges!`,
+            activeNode: u,
+            activeEdgeIdx: null,
+            edgeState: skippedEdges,
+            nodeStatus: [...nodeStatus],
+            stack: [...stackSnapshot],
+            queue: [...queueSnapshot],
+            indegree: [...indegreeSnapshot],
+            topoOrder: [...topoOrder],
+            activeTopoIdx: idx,
+            dist: [...dist],
+            updatedDistIdx: null
+          });
+          continue;
+        }
+
+        // Node u is reachable and its distance is now 100% finalized!
+        nodeStatus[u] = 'finalized';
+        recordedSteps.push({
+          phase: 2,
+          title: `Topo[${idx}] = Node ${u}: Distance Finalized (dist[${u}] = ${dist[u]})`,
+          desc: `Because every node pointing into ${u} appeared earlier in the topological order, no future node can ever improve dist[${u}]. Now we relax all outgoing edges from ${u}.`,
+          activeNode: u,
+          activeEdgeIdx: null,
+          edgeState: {},
+          nodeStatus: [...nodeStatus],
+          stack: [...stackSnapshot],
+          queue: [...queueSnapshot],
+          indegree: [...indegreeSnapshot],
+          topoOrder: [...topoOrder],
+          activeTopoIdx: idx,
+          dist: [...dist],
+          updatedDistIdx: null
+        });
+
+        for (const edge of adj[u]) {
+          const v = edge.to;
+          const wt = edge.wt;
+          const candidate = dist[u] + wt;
+          const oldDist = dist[v];
+          let improved = false;
+
+          if (candidate < dist[v]) {
+            dist[v] = candidate;
+            improved = true;
+          }
+
+          recordedSteps.push({
+            phase: 2,
+            title: improved
+              ? `Relax Edge ${u} → ${v} (wt ${wt}): Updated dist[${v}] = ${candidate}!`
+              : `Check Edge ${u} → ${v} (wt ${wt}): Keep dist[${v}] = ${oldDist}`,
+            desc: improved
+              ? `dist[${u}] + ${wt} = ${dist[u]} + ${wt} = ${candidate}, which is better than ${oldDist === INF ? '∞' : oldDist}. Updated dist[${v}] to ${candidate}!`
+              : `dist[${u}] + ${wt} = ${candidate} is not smaller than existing dist[${v}] (${oldDist}). No update needed.`,
+            activeNode: u,
+            activeEdgeIdx: edge.edgeIdx,
+            edgeState: { [edge.edgeIdx]: improved ? 'relax' : 'skip' },
+            nodeStatus: [...nodeStatus],
+            stack: [...stackSnapshot],
+            queue: [...queueSnapshot],
+            indegree: [...indegreeSnapshot],
+            topoOrder: [...topoOrder],
+            activeTopoIdx: idx,
+            dist: [...dist],
+            updatedDistIdx: improved ? v : null
+          });
+        }
+      }
+
+      const finalFormatted = dist.map(d => (d === INF ? -1 : d));
+      recordedSteps.push({
+        phase: 2,
+        title: 'Done! All Shortest Distances from Source 0 Computed',
+        desc: `Remaining ∞ values convert to -1. Final answer: [${finalFormatted.join(', ')}]. Every edge was relaxed at most once in O(V + E) time!`,
+        activeNode: null,
+        activeEdgeIdx: null,
+        edgeState: {},
+        nodeStatus: [...nodeStatus],
+        stack: [...stackSnapshot],
+        queue: [...queueSnapshot],
+        indegree: [...indegreeSnapshot],
+        topoOrder: [...topoOrder],
+        activeTopoIdx: null,
+        dist: [...dist],
+        updatedDistIdx: null
+      });
+    }
+
+    // =========================================================================
+    // 4. SVG & UI RENDERER
+    // =========================================================================
+    function render() {
+      const step = steps[currentStepIdx];
+      const preset = PRESETS[currentPreset];
+
+      // Update Top Badges & Controls
+      const phaseBadge = document.getElementById('phase-badge');
+      if (step.phase === 1) {
+        phaseBadge.textContent = 'Phase 1: Topo Sort (Blind to Source 0)';
+        phaseBadge.className = 'px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30';
+      } else {
+        phaseBadge.textContent = 'Phase 2: Relax from Source 0';
+        phaseBadge.className = 'px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      }
+
+      document.getElementById('step-counter').textContent = `Step ${currentStepIdx + 1} / ${steps.length}`;
+      document.getElementById('step-title').textContent = step.title;
+      document.getElementById('step-desc').textContent = step.desc;
+      document.getElementById('preset-note').innerHTML = preset.note;
+
+      const expBox = document.getElementById('explanation-box');
+      expBox.className = `glass-panel rounded-2xl p-4 border-l-4 ${
+        step.phase === 1 ? 'border-l-amber-500' : 'border-l-emerald-500'
+      }`;
+
+      document.getElementById('btn-prev').disabled = currentStepIdx === 0;
+      document.getElementById('btn-next').disabled = currentStepIdx === steps.length - 1;
+
+      // Render Phase 1 Data Structures (DFS vs Kahn)
+      if (currentMode === 'dfs') {
+        document.getElementById('ds-title').textContent = 'Phase 1 Structure: DFS Stack (Post-Order)';
+        document.getElementById('ds-subtitle').textContent = 'Top = Pop First';
+        document.getElementById('dfs-panel').classList.remove('hidden');
+        document.getElementById('kahn-panel').classList.add('hidden');
+
+        const stackContainer = document.getElementById('dfs-stack-items');
+        if (step.stack.length === 0) {
+          stackContainer.innerHTML = '<span class="text-xs font-mono text-slate-600 italic">[ empty stack ]</span>';
+        } else {
+          // Display top of stack on the left
+          const reversed = [...step.stack].reverse();
+          stackContainer.innerHTML = reversed.map((node, i) => `
+            <div class="px-3 py-1.5 rounded-lg font-mono text-xs font-bold border ${
+              i === 0
+                ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-sm'
+                : 'bg-slate-800 border-slate-700 text-slate-200'
+            }">
+              Node ${node}
+            </div>
+          `).join('');
+        }
+      } else {
+        document.getElementById('ds-title').textContent = "Phase 1 Structure: Kahn's Indegree & Queue";
+        document.getElementById('ds-subtitle').textContent = 'BFS Zero-Indegree';
+        document.getElementById('dfs-panel').classList.add('hidden');
+        document.getElementById('kahn-panel').classList.remove('hidden');
+
+        const indegGrid = document.getElementById('kahn-indegree-grid');
+        indegGrid.innerHTML = step.indegree.map((deg, idx) => `
+          <div class="rounded-lg p-1.5 text-center border ${
+            deg === 0
+              ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+              : 'bg-slate-900 border-slate-800 text-slate-300'
+          }">
+            <div class="text-[10px] font-mono text-slate-400">V:${idx}</div>
+            <div class="text-xs font-mono font-bold">${deg}</div>
+          </div>
+        `).join('');
+
+        const qContainer = document.getElementById('kahn-queue-items');
+        if (step.queue.length === 0) {
+          qContainer.innerHTML = '<span class="text-xs font-mono text-slate-600 italic">[ empty queue ]</span>';
+        } else {
+          qContainer.innerHTML = step.queue.map((node, i) => `
+            <div class="px-3 py-1.5 rounded-lg font-mono text-xs font-bold border ${
+              i === 0
+                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                : 'bg-slate-800 border-slate-700 text-slate-200'
+            }">
+              Node ${node}
+            </div>
+          `).join('');
+        }
+      }
+
+      // Render Topological Order Strip
+      const topoStrip = document.getElementById('topo-order-strip');
+      if (step.topoOrder.length === 0) {
+        topoStrip.innerHTML = '<span class="text-xs font-mono text-slate-600 italic">Building in Phase 1...</span>';
+      } else {
+        topoStrip.innerHTML = step.topoOrder.map((node, idx) => {
+          const isCurrent = step.activeTopoIdx === idx;
+          const isSource = node === 0;
+          return `
+            <div class="flex items-center gap-1.5">
+              <div class="px-2.5 py-1.5 rounded-lg font-mono text-xs font-bold border transition-all ${
+                isCurrent
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-300 scale-110 shadow-lg shadow-emerald-500/30'
+                  : isSource
+                    ? 'bg-indigo-600/40 border-indigo-400 text-white'
+                    : 'bg-slate-800/90 border-slate-700 text-slate-200'
+              }">
+                ${node}${isSource ? ' (src)' : ''}
+              </div>
+              ${idx < step.topoOrder.length - 1 ? '<span class="text-slate-600 font-mono text-xs">&rarr;</span>' : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Render Distance Array Grid
+      const distGrid = document.getElementById('distance-grid');
+      distGrid.innerHTML = step.dist.map((d, idx) => {
+        const isUpdated = step.updatedDistIdx === idx;
+        const isInf = d === Infinity;
+        return `
+          <div class="rounded-xl p-2 text-center border transition-all ${
+            isUpdated
+              ? 'bg-emerald-500/25 border-emerald-400 scale-105 shadow-md shadow-emerald-950'
+              : !isInf
+                ? 'bg-slate-800/90 border-slate-700'
+                : 'bg-slate-950/70 border-slate-800/80'
+          }">
+            <div class="text-[10px] font-mono text-slate-400">dist[${idx}]</div>
+            <div class="text-sm font-mono font-bold mt-0.5 ${
+              isUpdated ? 'text-emerald-300' : !isInf ? 'text-white' : 'text-slate-500'
+            }">
+              ${isInf ? '∞' : d}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Render SVG Graph
+      renderGraphSVG(step, preset);
+    }
+
+    function renderGraphSVG(step, preset) {
+      const edgesLayer = document.getElementById('edges-layer');
+      const nodesLayer = document.getElementById('nodes-layer');
+
+      // 1. Draw Edges
+      edgesLayer.innerHTML = preset.edges.map((e, idx) => {
+        const p1 = preset.positions[e.u];
+        const p2 = preset.positions[e.v];
+        const state = step.edgeState[idx] || 'default';
+
+        let stroke = '#475569';
+        let strokeWidth = 2;
+        let dash = 'none';
+        let marker = 'url(#arrow-default)';
+        let labelBg = '#1e293b';
+        let labelColor = '#94a3b8';
+
+        if (state === 'explore') {
+          stroke = '#f59e0b';
+          strokeWidth = 3.2;
+          marker = 'url(#arrow-explore)';
+          labelBg = '#78350f';
+          labelColor = '#fde68a';
+        } else if (state === 'relax') {
+          stroke = '#10b981';
+          strokeWidth = 3.5;
+          marker = 'url(#arrow-relax)';
+          labelBg = '#064e3b';
+          labelColor = '#6ee7b7';
+        } else if (state === 'skip') {
+          stroke = '#64748b';
+          strokeWidth = 2;
+          dash = '5,5';
+          marker = 'url(#arrow-skip)';
+        }
+
+        // Slight quadratic curve if needed or straight line with midpoint badge
+        const mx = (p1.x + p2.x) / 2;
+        const my = (p1.y + p2.y) / 2;
+
+        // Offset weight label slightly perpendicular to edge so it never overlaps line
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const lx = mx + nx * 13;
+        const ly = my + ny * 13;
+
+        return `
+          <g class="edge-transition">
+            <line
+              x1="${p1.x}" y1="${p1.y}"
+              x2="${p2.x}" y2="${p2.y}"
+              stroke="${stroke}"
+              stroke-width="${strokeWidth}"
+              stroke-dasharray="${dash}"
+              marker-end="${marker}"
+            />
+            <rect x="${lx - 11}" y="${ly - 9}" width="22" height="18" rx="5" fill="${labelBg}" stroke="${stroke}" stroke-width="1" />
+            <text x="${lx}" y="${ly + 4}" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="700" fill="${labelColor}">
+              ${e.wt}
+            </text>
+          </g>
+        `;
+      }).join('');
+
+      // 2. Draw Nodes
+      nodesLayer.innerHTML = preset.positions.map((pos, idx) => {
+        const status = step.nodeStatus[idx];
+        const isActive = step.activeNode === idx;
+        const d = step.dist[idx];
+        const distText = d === Infinity ? '∞' : d;
+
+        let fill = '#1e293b';
+        let stroke = '#64748b';
+        let textFill = '#f8fafc';
+
+        if (status === 'visiting') {
+          fill = '#78350f';
+          stroke = '#f59e0b';
+        } else if (status === 'topo') {
+          fill = '#312e81';
+          stroke = '#818cf8';
+        } else if (status === 'finalized') {
+          fill = '#064e3b';
+          stroke = '#10b981';
+        } else if (status === 'skipped') {
+          fill = '#0f172a';
+          stroke = '#475569';
+          textFill = '#64748b';
+        }
+
+        return `
+          <g class="node-transition" transform="translate(${pos.x}, ${pos.y})">
+            ${isActive ? `<circle r="26" fill="none" stroke="#fbbf24" stroke-width="2.5" class="active-pulse" />` : ''}
+            <circle r="22" fill="${fill}" stroke="${stroke}" stroke-width="${isActive ? 3.5 : 2.5}" />
+            <text y="5" text-anchor="middle" font-family="JetBrains Mono" font-size="15" font-weight="700" fill="${textFill}">
+              ${idx}
+            </text>
+            <!-- Distance Pill Above Node -->
+            <g transform="translate(0, -33)">
+              <rect x="-24" y="-10" width="48" height="19" rx="6" fill="${d !== Infinity ? '#065f46' : '#0f172a'}" stroke="${d !== Infinity ? '#34d399' : '#334155'}" stroke-width="1.2" />
+              <text y="3" text-anchor="middle" font-family="JetBrains Mono" font-size="10.5" font-weight="700" fill="${d !== Infinity ? '#a7f3d0' : '#94a3b8'}">
+                d:${distText}
+              </text>
+            </g>
+            ${idx === 0 ? `
+              <text y="36" text-anchor="middle" font-family="Inter" font-size="10" font-weight="700" fill="#38bdf8">
+                SOURCE
+              </text>
+            ` : ''}
+          </g>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5. INTERACTIVE CONTROLS
+    // =========================================================================
+    function setMode(mode) {
+      stopPlay();
+      currentMode = mode;
+      document.getElementById('btn-mode-dfs').className = mode === 'dfs'
+        ? 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow'
+        : 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+      document.getElementById('btn-mode-kahn').className = mode === 'kahn'
+        ? 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow'
+        : 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+      resetSim();
+    }
+
+    function setPreset(presetKey) {
+      stopPlay();
+      currentPreset = presetKey;
+      document.getElementById('btn-preset-a').className = presetKey === 'A'
+        ? 'px-3 py-2 rounded-lg text-xs font-medium transition-all bg-slate-800 text-cyan-300 border border-cyan-500/30'
+        : 'px-3 py-2 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white';
+      document.getElementById('btn-preset-b').className = presetKey === 'B'
+        ? 'px-3 py-2 rounded-lg text-xs font-medium transition-all bg-slate-800 text-cyan-300 border border-cyan-500/30'
+        : 'px-3 py-2 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white';
+      resetSim();
+    }
+
+    function resetSim() {
+      stopPlay();
+      steps = buildSteps(currentMode, currentPreset);
+      currentStepIdx = 0;
+      render();
+    }
+
+    function nextStep() {
+      if (currentStepIdx < steps.length - 1) {
+        currentStepIdx++;
+        render();
+      } else {
+        stopPlay();
+      }
+    }
+
+    function prevStep() {
+      if (currentStepIdx > 0) {
+        currentStepIdx--;
+        render();
+      }
+    }
+
+    function togglePlay() {
+      if (playInterval) {
+        stopPlay();
+      } else {
+        if (currentStepIdx >= steps.length - 1) {
+          currentStepIdx = 0;
+        }
+        const btn = document.getElementById('btn-play');
+        btn.textContent = 'Pause';
+        btn.classList.replace('bg-emerald-600', 'bg-amber-600');
+        btn.classList.replace('hover:bg-emerald-500', 'hover:bg-amber-500');
+        playInterval = setInterval(() => {
+          if (currentStepIdx < steps.length - 1) {
+            currentStepIdx++;
+            render();
+          } else {
+            stopPlay();
+          }
+        }, 1350);
+      }
+    }
+
+    function stopPlay() {
+      if (playInterval) {
+        clearInterval(playInterval);
+        playInterval = null;
+      }
+      const btn = document.getElementById('btn-play');
+      btn.textContent = 'Auto Play';
+      btn.classList.replace('bg-amber-600', 'bg-emerald-600');
+      btn.classList.replace('hover:bg-amber-500', 'hover:bg-emerald-500');
+    }
+
+    // Keyboard shortcuts (Left/Right arrows & Space)
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') nextStep();
+      if (e.key === 'ArrowLeft') prevStep();
+      if (e.key === ' ') {
+        e.preventDefault();
+        togglePlay();
+      }
+    });
+
+    // Boot simulation on load
+    window.onload = () => {
+      resetSim();
+    };
+  </script>
+</body>
+</html>
