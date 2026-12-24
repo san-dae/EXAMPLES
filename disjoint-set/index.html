@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DSU Interactive Visualizer — Union by Size & Rank</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #e2e8f0;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Smooth cell flash animation when arrays update */
+    @keyframes flashUpdate {
+      0% { background-color: #38bdf8; color: #0f172a; transform: scale(1.06); }
+      100% { background-color: #1e293b; color: #f8fafc; transform: scale(1); }
+    }
+    .cell-flash {
+      animation: flashUpdate 0.9s ease-out;
+    }
+    /* Subtle pulsing glow for active roots/nodes */
+    @keyframes pulseGlow {
+      0%, 100% { filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.7)); }
+      50% { filter: drop-shadow(0 0 14px rgba(56, 189, 248, 1)); }
+    }
+    .node-highlight {
+      animation: pulseGlow 1.1s ease-in-out infinite;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    svg text { user-select: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <circle cx="12" cy="5" r="2.5"></circle>
+            <circle cx="6" cy="18" r="2.5"></circle>
+            <circle cx="18" cy="18" r="2.5"></circle>
+            <path d="M12 7.5v4.5m0 0L6 15.5m6-3.5l6 3.5"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Disjoint Set Union (DSU) Simulator</h1>
+          <p class="text-xs text-slate-400">Watch <span class="mono text-sky-400">parent[]</span>, <span class="mono text-emerald-400" id="headerMetricLabel">size[]</span>, and Path Compression in action</p>
+        </div>
+      </div>
+
+      <!-- Mode Toggle -->
+      <div class="flex items-center gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <button id="btnModeSize" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-sky-500 text-slate-950 shadow">
+          Union by Size
+        </button>
+        <button id="btnModeRank" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+          Union by Rank
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-4 flex-1 flex flex-col gap-4">
+
+    <!-- Controls Bar -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-4">
+      
+      <!-- Left: Union & Find Controls -->
+      <div class="flex flex-wrap items-center gap-3">
+        <!-- Union Group -->
+        <div class="flex items-center gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
+          <span class="text-xs font-medium text-slate-400">x:</span>
+          <select id="selectX" class="bg-slate-800 text-white text-sm rounded-lg px-2 py-1 border border-slate-700 mono focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+          <span class="text-xs font-medium text-slate-400 ml-1">y:</span>
+          <select id="selectY" class="bg-slate-800 text-white text-sm rounded-lg px-2 py-1 border border-slate-700 mono focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+          <button id="btnUnion" class="ml-1 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-semibold text-xs sm:text-sm transition-all mono">
+            unionSet(x, y)
+          </button>
+        </div>
+
+        <!-- Find Group -->
+        <div class="flex items-center gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
+          <span class="text-xs font-medium text-slate-400">x:</span>
+          <select id="selectFindX" class="bg-slate-800 text-white text-sm rounded-lg px-2 py-1 border border-slate-700 mono focus:outline-none focus:ring-2 focus:ring-amber-400"></select>
+          <button id="btnFind" class="ml-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-semibold text-xs sm:text-sm transition-all mono">
+            find(x)
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Nodes, Path Compression, Demo & Reset -->
+      <div class="flex flex-wrap items-center gap-3">
+        <!-- Node Count -->
+        <div class="flex items-center gap-2 text-xs text-slate-300 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
+          <label for="nodeCount" class="text-slate-400 font-medium">Nodes:</label>
+          <input id="nodeCount" type="range" min="4" max="10" value="7" class="w-20 accent-sky-500 cursor-pointer" />
+          <span id="nodeCountVal" class="mono font-bold text-white w-4 text-center">7</span>
+        </div>
+
+        <!-- Path Compression Toggle -->
+        <label class="flex items-center gap-2 text-xs font-medium text-slate-300 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 cursor-pointer select-none hover:border-slate-700 transition">
+          <input id="togglePC" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+          <span>Path Compression</span>
+        </label>
+
+        <!-- Demo Step -->
+        <button id="btnDemo" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-semibold text-xs sm:text-sm transition-all flex items-center gap-1.5 shadow-lg shadow-emerald-500/15">
+          <span>Demo Step</span>
+          <span id="demoBadge" class="mono text-[11px] bg-emerald-950/30 px-1.5 py-0.5 rounded-md">0/4</span>
+        </button>
+
+        <!-- Reset -->
+        <button id="btnReset" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-semibold text-xs sm:text-sm border border-slate-700 transition-all">
+          Reset
+        </button>
+      </div>
+    </section>
+
+    <!-- Visualization + Side Panel -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
+      
+      <!-- Tree Canvas Area -->
+      <section class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col min-h-[380px]">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            <span>Disjoint Set Trees</span>
+            <span class="text-[11px] font-normal text-slate-400">(Arrows point child → parent)</span>
+          </h2>
+          <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span> Root Leader</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-600 inline-block"></span> Child Node</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Active / Traversed</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-emerald-400 inline-block"></span> Compressed Edge</span>
+          </div>
+        </div>
+
+        <div id="canvasContainer" class="relative flex-1 w-full bg-slate-950/70 border border-slate-800/80 rounded-xl overflow-hidden min-h-[320px]">
+          <svg id="treeSvg" class="w-full h-full block"></svg>
+        </div>
+      </section>
+
+      <!-- Right Column: Live Arrays & Log -->
+      <section class="lg:col-span-4 flex flex-col gap-4">
+        
+        <!-- Live Array Table -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-slate-200">Underlying Arrays</h2>
+            <span id="arrayModeTag" class="text-[11px] mono px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              Union by Size
+            </span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-center border-separate border-spacing-1 mono text-xs sm:text-sm">
+              <tbody id="arrayTableBody"></tbody>
+            </table>
+          </div>
+          <p class="mt-2.5 text-[11px] text-slate-400 leading-relaxed">
+            A node <span class="mono text-sky-400">i</span> is a <strong>root</strong> when <span class="mono text-sky-400">parent[i] == i</span>.
+            Only a root's <span class="mono text-emerald-400" id="hintMetric">size[root]</span> is guaranteed to be up to date.
+          </p>
+        </div>
+
+        <!-- Step-by-Step Narration Log -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex-1 flex flex-col min-h-[200px] max-h-[340px]">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-semibold text-slate-200">Step-by-Step Narration</h2>
+            <button id="btnClearLog" class="text-[11px] text-slate-400 hover:text-white transition">Clear</button>
+          </div>
+          <div id="logContainer" class="flex-1 overflow-y-auto space-y-2 pr-1 text-xs leading-relaxed"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Legend: Classic C++ Reference -->
+    <section class="bg-slate-900/70 border border-slate-800 rounded-2xl px-4 py-3 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <strong class="text-slate-200">Tip:</strong> Turn <em>Path Compression</em> <span class="text-rose-400 font-semibold">OFF</span>, run the demo, then click <span class="mono text-amber-400">find(3)</span> vs turning it <span class="text-emerald-400 font-semibold">ON</span> and clicking <span class="mono text-amber-400">find(3)</span> to watch node <span class="mono text-white">3</span> jump straight under root <span class="mono text-white">0</span>!
+      </div>
+      <div class="mono text-[11px] text-slate-500">Time Complexity: O(α(N)) ≈ O(1)</div>
+    </section>
+
+  </main>
+
+  <script>
+    // --- State ---
+    let n = 7;
+    let mode = 'size'; // 'size' | 'rank'
+    let usePathCompression = true;
+    let parent = [];
+    let metric = []; // holds size[] or rank[]
+    let demoStep = 0;
+
+    // Highlight state for SVG & Table
+    let highlightedNodes = new Set();
+    let compressedEdges = new Set(); // strings "child->newParent"
+    let flashedParent = new Set();
+    let flashedMetric = new Set();
+
+    const demoSequence = [
+      { op: 'union', x: 0, y: 1 },
+      { op: 'union', x: 2, y: 3 },
+      { op: 'union', x: 0, y: 2 },
+      { op: 'union', x: 3, y: 4 },
+    ];
+
+    // --- DOM Refs ---
+    const btnModeSize = document.getElementById('btnModeSize');
+    const btnModeRank = document.getElementById('btnModeRank');
+    const headerMetricLabel = document.getElementById('headerMetricLabel');
+    const arrayModeTag = document.getElementById('arrayModeTag');
+    const hintMetric = document.getElementById('hintMetric');
+    const selectX = document.getElementById('selectX');
+    const selectY = document.getElementById('selectY');
+    const selectFindX = document.getElementById('selectFindX');
+    const btnUnion = document.getElementById('btnUnion');
+    const btnFind = document.getElementById('btnFind');
+    const nodeCountSlider = document.getElementById('nodeCount');
+    const nodeCountVal = document.getElementById('nodeCountVal');
+    const togglePC = document.getElementById('togglePC');
+    const btnDemo = document.getElementById('btnDemo');
+    const demoBadge = document.getElementById('demoBadge');
+    const btnReset = document.getElementById('btnReset');
+    const btnClearLog = document.getElementById('btnClearLog');
+    const treeSvg = document.getElementById('treeSvg');
+    const arrayTableBody = document.getElementById('arrayTableBody');
+    const logContainer = document.getElementById('logContainer');
+
+    // --- Initialize DSU ---
+    function initDSU(clearLog = true) {
+      parent = Array.from({ length: n }, (_, i) => i);
+      metric = Array.from({ length: n }, () => (mode === 'size' ? 1 : 0));
+      demoStep = 0;
+      highlightedNodes.clear();
+      compressedEdges.clear();
+      flashedParent.clear();
+      flashedMetric.clear();
+      updateDemoBadge();
+      populateSelects();
+
+      if (clearLog) {
+        logContainer.innerHTML = '';
+        addLog(
+          'info',
+          `Initialized <strong>${n}</strong> disjoint sets (0 to ${n - 1}) in <strong>${mode === 'size' ? 'Union by Size' : 'Union by Rank'}</strong> mode. Every node starts as its own parent with ${mode === 'size' ? 'size = 1' : 'rank = 0'}.`
+        );
+      }
+
+      renderAll();
+    }
+
+    function populateSelects() {
+      const prevX = Math.min(Number(selectX.value || 0), n - 1);
+      const prevY = Math.min(Number(selectY.value || 1), n - 1);
+      const prevFX = Math.min(Number(selectFindX.value || 0), n - 1);
+
+      [selectX, selectY, selectFindX].forEach((sel) => {
+        sel.innerHTML = '';
+        for (let i = 0; i < n; i++) {
+          const opt = document.createElement('option');
+          opt.value = i;
+          opt.textContent = i;
+          sel.appendChild(opt);
+        }
+      });
+
+      selectX.value = prevX;
+      selectY.value = prevY === prevX && n > 1 ? (prevX + 1) % n : prevY;
+      selectFindX.value = prevFX;
+    }
+
+    function updateModeUI() {
+      if (mode === 'size') {
+        btnModeSize.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-sky-500 text-slate-950 shadow';
+        btnModeRank.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+        headerMetricLabel.textContent = 'size[]';
+        arrayModeTag.textContent = 'Union by Size';
+        hintMetric.textContent = 'size[root]';
+      } else {
+        btnModeRank.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-sky-500 text-slate-950 shadow';
+        btnModeSize.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+        headerMetricLabel.textContent = 'rank[]';
+        arrayModeTag.textContent = 'Union by Rank';
+        hintMetric.textContent = 'rank[root]';
+      }
+    }
+
+    function updateDemoBadge() {
+      demoBadge.textContent = `${demoStep}/${demoSequence.length}`;
+    }
+
+    // --- DSU Operations ---
+    function findNode(x) {
+      const path = [];
+      let curr = x;
+      while (parent[curr] !== curr) {
+        path.push(curr);
+        curr = parent[curr];
+      }
+      const root = curr;
+      path.push(root);
+
+      const rewired = [];
+      if (usePathCompression) {
+        for (let i = 0; i < path.length - 1; i++) {
+          const node = path[i];
+          if (parent[node] !== root) {
+            parent[node] = root;
+            rewired.push(node);
+            flashedParent.add(node);
+            compressedEdges.add(`${node}->${root}`);
+          }
+        }
+      }
+
+      path.forEach((node) => highlightedNodes.add(node));
+      return { root, path, rewired };
+    }
+
+    function runFind(x) {
+      highlightedNodes.clear();
+      compressedEdges.clear();
+      flashedParent.clear();
+      flashedMetric.clear();
+
+      const { root, path, rewired } = findNode(x);
+      let msg = `<span class="mono text-amber-400">find(${x})</span> followed path: <span class="mono text-white">${path.join(' → ')}</span>. Ultimate root is <strong>${root}</strong>.`;
+      if (rewired.length > 0) {
+        msg += ` <span class="text-emerald-400">Path compression</span> rewired node(s) <span class="mono">${rewired.join(', ')}</span> directly to root <strong>${root}</strong>!`;
+      } else if (path.length > 2 && !usePathCompression) {
+        msg += ` <span class="text-slate-400">(Path compression is OFF, so edges stayed unchanged.)</span>`;
+      }
+
+      addLog('find', msg);
+      renderAll();
+    }
+
+    function runUnion(x, y) {
+      highlightedNodes.clear();
+      compressedEdges.clear();
+      flashedParent.clear();
+      flashedMetric.clear();
+
+      const resX = findNode(x);
+      const resY = findNode(y);
+      const rx = resX.root;
+      const ry = resY.root;
+
+      let pcNote = '';
+      const allRewired = [...new Set([...resX.rewired, ...resY.rewired])];
+      if (allRewired.length > 0) {
+        pcNote = ` (Compressed: ${allRewired.join(', ')})`;
+      }
+
+      if (rx === ry) {
+        addLog(
+          'same',
+          `<span class="mono text-sky-400">unionSet(${x}, ${y})</span>: Root of ${x} is <strong>${rx}</strong> and root of ${y} is <strong>${ry}</strong>. Already in the same set — no merge needed!${pcNote}`
+        );
+        renderAll();
+        return;
+      }
+
+      let msg = `<span class="mono text-sky-400">unionSet(${x}, ${y})</span>: Root of ${x} is <strong>${rx}</strong> (${mode} ${metric[rx]}). Root of ${y} is <strong>${ry}</strong> (${mode} ${metric[ry]}). `;
+
+      if (mode === 'size') {
+        if (metric[rx] < metric[ry]) {
+          parent[rx] = ry;
+          metric[ry] += metric[rx];
+          flashedParent.add(rx);
+          flashedMetric.add(ry);
+          msg += `Since <strong>${metric[rx]} &lt; ${metric[ry] - metric[rx]}</strong>, attach <strong>${rx}</strong> under <strong>${ry}</strong>. Update <span class="mono text-emerald-400">size[${ry}] = ${metric[ry]}</span>.`;
+        } else {
+          parent[ry] = rx;
+          metric[rx] += metric[ry];
+          flashedParent.add(ry);
+          flashedMetric.add(rx);
+          msg += `Attach <strong>${ry}</strong> under <strong>${rx}</strong>. Update <span class="mono text-emerald-400">size[${rx}] = ${metric[rx]}</span>.`;
+        }
+      } else {
+        if (metric[rx] < metric[ry]) {
+          parent[rx] = ry;
+          flashedParent.add(rx);
+          msg += `Since rank <strong>${metric[rx]} &lt; ${metric[ry]}</strong>, attach shorter tree <strong>${rx}</strong> under <strong>${ry}</strong>. Rank stays <strong>${metric[ry]}</strong>.`;
+        } else if (metric[rx] > metric[ry]) {
+          parent[ry] = rx;
+          flashedParent.add(ry);
+          msg += `Since rank <strong>${metric[rx]} &gt; ${metric[ry]}</strong>, attach shorter tree <strong>${ry}</strong> under <strong>${rx}</strong>. Rank stays <strong>${metric[rx]}</strong>.`;
+        } else {
+          parent[ry] = rx;
+          metric[rx] += 1;
+          flashedParent.add(ry);
+          flashedMetric.add(rx);
+          msg += `Tie in rank! Attach <strong>${ry}</strong> under <strong>${rx}</strong> and increment <span class="mono text-emerald-400">rank[${rx}]</span> to <strong>${metric[rx]}</strong>.`;
+        }
+      }
+
+      if (pcNote) {
+        msg += `<span class="text-emerald-400">${pcNote}</span>`;
+      }
+
+      addLog('union', msg);
+      renderAll();
+    }
+
+    // --- Logging ---
+    function addLog(type, html) {
+      const div = document.createElement('div');
+      const borderMap = {
+        info: 'border-slate-700 bg-slate-950/60',
+        union: 'border-sky-500/40 bg-sky-950/25',
+        find: 'border-amber-500/40 bg-amber-950/20',
+        same: 'border-purple-500/40 bg-purple-950/20',
+      };
+      div.className = `p-2.5 rounded-xl border ${borderMap[type] || borderMap.info} text-slate-300`;
+      div.innerHTML = html;
+      logContainer.prepend(div);
+    }
+
+    // --- Render Array Table ---
+    function renderTable() {
+      const metricLabel = mode === 'size' ? 'size[i]' : 'rank[i]';
+
+      let idxRow = `<th class="text-left pr-2 text-slate-400 font-semibold">index</th>`;
+      let parRow = `<th class="text-left pr-2 text-sky-400 font-semibold">parent[i]</th>`;
+      let metRow = `<th class="text-left pr-2 text-emerald-400 font-semibold">${metricLabel}</th>`;
+
+      for (let i = 0; i < n; i++) {
+        const isRoot = parent[i] === i;
+        const pFlash = flashedParent.has(i) ? 'cell-flash' : '';
+        const mFlash = flashedMetric.has(i) ? 'cell-flash' : '';
+        const hiClass = highlightedNodes.has(i) ? 'ring-1 ring-amber-400 text-amber-300' : '';
+
+        idxRow += `<td class="bg-slate-950 text-slate-400 rounded-md py-1.5 px-2 ${hiClass}">${i}</td>`;
+        parRow += `<td class="bg-slate-800 ${isRoot ? 'text-sky-300 font-bold' : 'text-white'} rounded-md py-1.5 px-2 ${pFlash}">${parent[i]}</td>`;
+        metRow += `<td class="bg-slate-800 ${isRoot ? 'text-emerald-300 font-bold' : 'text-slate-500'} rounded-md py-1.5 px-2 ${mFlash}">${metric[i]}</td>`;
+      }
+
+      arrayTableBody.innerHTML = `<tr>${idxRow}</tr><tr>${parRow}</tr><tr>${metRow}</tr>`;
+    }
+
+    // --- Render SVG Trees ---
+    function renderTrees() {
+      const container = document.getElementById('canvasContainer');
+      const width = Math.max(container.clientWidth, 420);
+      const height = Math.max(container.clientHeight, 320);
+
+      treeSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      treeSvg.innerHTML = '';
+
+      // Define arrowhead markers
+      const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+      defs.innerHTML = `
+        <marker id="arrowDefault" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+        </marker>
+        <marker id="arrowCompressed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+        </marker>
+      `;
+      treeSvg.appendChild(defs);
+
+      // Build children adjacency list
+      const children = Array.from({ length: n }, () => []);
+      const roots = [];
+      for (let i = 0; i < n; i++) {
+        if (parent[i] === i) roots.push(i);
+        else children[parent[i]].push(i);
+      }
+
+      // Compute subtree widths (leaf count) for clean layout
+      const subtreeWidth = new Array(n).fill(1);
+      function computeWidth(u) {
+        if (children[u].length === 0) {
+          subtreeWidth[u] = 1;
+          return 1;
+        }
+        let sum = 0;
+        for (const v of children[u]) sum += computeWidth(v);
+        subtreeWidth[u] = sum;
+        return sum;
+      }
+
+      let totalLeaves = 0;
+      roots.forEach((r) => { totalLeaves += computeWidth(r); });
+
+      // Assign positions
+      const coords = {};
+      const nodeRadius = Math.min(24, Math.max(18, width / (n * 5)));
+      const levelHeight = 78;
+      const topPadding = 56;
+      const horizUnit = (width - 48) / Math.max(totalLeaves, 1);
+
+      function assignPos(u, xStart, depth) {
+        const w = subtreeWidth[u] * horizUnit;
+        const cx = xStart + w / 2;
+        const cy = Math.min(height - 38, topPadding + depth * levelHeight);
+        coords[u] = { x: cx, y: cy };
+
+        let curX = xStart;
+        for (const v of children[u]) {
+          assignPos(v, curX, depth + 1);
+          curX += subtreeWidth[v] * horizUnit;
+        }
+      }
+
+      let curX = 24;
+      roots.forEach((r) => {
+        assignPos(r, curX, 0);
+        curX += subtreeWidth[r] * horizUnit;
+      });
+
+      // Draw edges (child -> parent)
+      for (let child = 0; child < n; child++) {
+        const par = parent[child];
+        if (child === par) continue;
+
+        const cPos = coords[child];
+        const pPos = coords[par];
+        const dx = pPos.x - cPos.x;
+        const dy = pPos.y - cPos.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const ux = dx / dist;
+        const uy = dy / dist;
+
+        const x1 = cPos.x + ux * (nodeRadius + 2);
+        const y1 = cPos.y + uy * (nodeRadius + 2);
+        const x2 = pPos.x - ux * (nodeRadius + 6);
+        const y2 = pPos.y - uy * (nodeRadius + 6);
+
+        const isCompressed = compressedEdges.has(`${child}->${par}`);
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', x1);
+        line.setAttribute('y1', y1);
+        line.setAttribute('x2', x2);
+        line.setAttribute('y2', y2);
+        line.setAttribute('stroke', isCompressed ? '#34d399' : '#475569');
+        line.setAttribute('stroke-width', isCompressed ? '3' : '2');
+        if (isCompressed) line.setAttribute('stroke-dasharray', '6 4');
+        line.setAttribute('marker-end', isCompressed ? 'url(#arrowCompressed)' : 'url(#arrowDefault)');
+        treeSvg.appendChild(line);
+      }
+
+      // Draw nodes
+      for (let i = 0; i < n; i++) {
+        const { x, y } = coords[i];
+        const isRoot = parent[i] === i;
+        const isHi = highlightedNodes.has(i);
+
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        if (isHi) g.classList.add('node-highlight');
+
+        // Main Circle
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', x);
+        circle.setAttribute('cy', y);
+        circle.setAttribute('r', nodeRadius);
+        circle.setAttribute('fill', isRoot ? '#0284c7' : '#1e293b');
+        circle.setAttribute('stroke', isHi ? '#fbbf24' : (isRoot ? '#38bdf8' : '#64748b'));
+        circle.setAttribute('stroke-width', isHi ? '3.5' : '2.2');
+        g.appendChild(circle);
+
+        // Node Label
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', x);
+        text.setAttribute('y', y + 5);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('fill', '#ffffff');
+        text.setAttribute('font-size', '14');
+        text.setAttribute('font-weight', '700');
+        text.setAttribute('class', 'mono');
+        text.textContent = i;
+        g.appendChild(text);
+
+        // Metric badge above root
+        if (isRoot) {
+          const badgeText = `${mode === 'size' ? 'sz' : 'rk'}:${metric[i]}`;
+          const badgeW = 44;
+          const badgeH = 18;
+
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          rect.setAttribute('x', x - badgeW / 2);
+          rect.setAttribute('y', y - nodeRadius - badgeH - 6);
+          rect.setAttribute('width', badgeW);
+          rect.setAttribute('height', badgeH);
+          rect.setAttribute('rx', 6);
+          rect.setAttribute('fill', '#064e3b');
+          rect.setAttribute('stroke', '#10b981');
+          rect.setAttribute('stroke-width', '1.2');
+          g.appendChild(rect);
+
+          const bTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          bTxt.setAttribute('x', x);
+          bTxt.setAttribute('y', y - nodeRadius - 11);
+          bTxt.setAttribute('text-anchor', 'middle');
+          bTxt.setAttribute('fill', '#6ee7b7');
+          bTxt.setAttribute('font-size', '10.5');
+          bTxt.setAttribute('font-weight', '600');
+          bTxt.setAttribute('class', 'mono');
+          bTxt.textContent = badgeText;
+          g.appendChild(bTxt);
+        }
+
+        // Click node to quick-run find(i)
+        g.style.cursor = 'pointer';
+        g.addEventListener('click', () => {
+          selectFindX.value = i;
+          runFind(i);
+        });
+
+        treeSvg.appendChild(g);
+      }
+    }
+
+    function renderAll() {
+      renderTrees();
+      renderTable();
+    }
+
+    // --- Event Listeners ---
+    btnModeSize.addEventListener('click', () => {
+      if (mode === 'size') return;
+      mode = 'size';
+      updateModeUI();
+      initDSU();
+    });
+
+    btnModeRank.addEventListener('click', () => {
+      if (mode === 'rank') return;
+      mode = 'rank';
+      updateModeUI();
+      initDSU();
+    });
+
+    btnUnion.addEventListener('click', () => {
+      runUnion(Number(selectX.value), Number(selectY.value));
+    });
+
+    btnFind.addEventListener('click', () => {
+      runFind(Number(selectFindX.value));
+    });
+
+    nodeCountSlider.addEventListener('input', (e) => {
+      n = Number(e.target.value);
+      nodeCountVal.textContent = n;
+      initDSU();
+    });
+
+    togglePC.addEventListener('change', (e) => {
+      usePathCompression = e.target.checked;
+      addLog('info', `Path Compression turned <strong>${usePathCompression ? 'ON' : 'OFF'}</strong>.`);
+    });
+
+    btnDemo.addEventListener('click', () => {
+      if (demoStep >= demoSequence.length) {
+        initDSU();
+        return;
+      }
+      const step = demoSequence[demoStep];
+      demoStep++;
+      updateDemoBadge();
+      if (step.op === 'union') {
+        selectX.value = step.x;
+        selectY.value = step.y;
+        runUnion(step.x, step.y);
+      }
+    });
+
+    btnReset.addEventListener('click', () => initDSU());
+    btnClearLog.addEventListener('click', () => { logContainer.innerHTML = ''; });
+    window.addEventListener('resize', () => renderTrees());
+
+    // Start
+    updateModeUI();
+    initDSU();
+  </script>
+</body>
+</html>
